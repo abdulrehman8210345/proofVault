@@ -1,0 +1,201 @@
+// ProofVault database schema.
+// Conventions: cuid ids, camelCase fields, snake_case tables/columns via @@map/@map, UTC timestamps.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// Auth.js tables (required by the Prisma adapter)
+// ─────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified")
+  image         String?
+
+  // Random token that forms the personal forwarding address: u_<inboxToken>@domain. Rotatable.
+  inboxToken            String  @unique @default(uuid()) @map("inbox_token")
+  timezone              String  @default("UTC")
+  emailRemindersEnabled Boolean @default(true) @map("email_reminders_enabled")
+  stripeCustomerId      String? @unique @map("stripe_customer_id")
+
+  // Set when the user requests account deletion (starts the 7-day grace period).
+  deletedAt DateTime? @map("deleted_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  accounts Account[]
+  sessions Session[]
+  cases    Case[]
+  items    Item[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String @id @default(cuid())
+  userId            String @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String @map("provider_account_id")
+
+  // These names are fixed by the Auth.js adapter, so they stay snake_case.
+  refresh_token String? @db.Text
+  access_token  String? @db.Text
+  expires_at    Int?
+  token_type    String?
+  scope         String?
+  id_token      String? @db.Text
+  session_state String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+// Kept for adapter compatibility even though we use JWT sessions.
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum CaseType {
+  RENTAL
+  PURCHASE_DISPUTE
+  GENERAL
+}
+
+enum ItemStatus {
+  ACTIVE
+  EXPIRED
+  CLAIMED
+  ARCHIVED
+}
+
+// ─────────────────────────────────────────────
+// Cases, rooms and items
+// ─────────────────────────────────────────────
+
+model Case {
+  id     String   @id @default(cuid())
+  userId String   @map("user_id")
+  type   CaseType
+  title  String
+
+  counterpartyName  String? @map("counterparty_name")
+  counterpartyEmail String? @map("counterparty_email")
+  propertyAddress   String? @map("property_address")
+
+  // Calendar facts are DATE (no time). Money is integer minor units (cents).
+  leaseStart         DateTime? @map("lease_start") @db.Date
+  leaseEnd           DateTime? @map("lease_end") @db.Date
+  depositAmountMinor Int?      @map("deposit_amount_minor")
+  currency           String    @default("USD")
+  notes              String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  rooms Room[]
+  items Item[]
+
+  @@index([userId])
+  @@map("cases")
+}
+
+model Room {
+  id        String @id @default(cuid())
+  caseId    String @map("case_id")
+  name      String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Rooms are pure child data of a case, so they are deleted with it.
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, sortOrder])
+  @@map("rooms")
+}
+
+model Item {
+  id     String  @id @default(cuid())
+  userId String  @map("user_id")
+  caseId String? @map("case_id")
+
+  name         String
+  brand        String?
+  model        String?
+  serialNumber String? @map("serial_number")
+  merchant     String?
+
+  purchaseDate DateTime? @map("purchase_date") @db.Date
+  priceMinor   Int?      @map("price_minor")
+  currency     String    @default("USD")
+
+  // End dates are computed in code (date-fns) and stored.
+  warrantyMonths   Int?      @map("warranty_months")
+  warrantyEndsAt   DateTime? @map("warranty_ends_at") @db.Date
+  returnWindowDays Int?      @map("return_window_days")
+  returnDeadline   DateTime? @map("return_deadline") @db.Date
+
+  status ItemStatus @default(ACTIVE)
+
+  // Per-field AI confidence; needsReview is true when a key field is low confidence.
+  fieldsConfidence Json?   @map("fields_confidence")
+  needsReview      Boolean @default(false) @map("needs_review")
+  notes            String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  case Case? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([userId, warrantyEndsAt])
+  @@index([userId, returnDeadline])
+  @@map("items")
+}
