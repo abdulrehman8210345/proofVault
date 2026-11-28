@@ -8,6 +8,10 @@ export const env = createEnv({
     DATABASE_URL: z.string().min(1),
     DIRECT_URL: z.string().min(1),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+    AUTH_SECRET: z.string().min(1),
+    AUTH_URL: z.url(),
+    AUTH_GOOGLE_ID: z.string().min(1),
+    AUTH_GOOGLE_SECRET: z.string().min(1),
   },
 
   client: {
@@ -20,6 +24,10 @@ export const env = createEnv({
     DATABASE_URL: process.env.DATABASE_URL,
     DIRECT_URL: process.env.DIRECT_URL,
     LOG_LEVEL: process.env.LOG_LEVEL,
+    AUTH_SECRET: process.env.AUTH_SECRET,
+    AUTH_URL: process.env.AUTH_URL,
+    AUTH_GOOGLE_ID: process.env.AUTH_GOOGLE_ID,
+    AUTH_GOOGLE_SECRET: process.env.AUTH_GOOGLE_SECRET,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
 
