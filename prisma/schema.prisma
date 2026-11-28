@@ -33,10 +33,14 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  accounts Account[]
-  sessions Session[]
-  cases    Case[]
-  items    Item[]
+  accounts         Account[]
+  sessions         Session[]
+  cases            Case[]
+  items            Item[]
+  documents        Document[]
+  chunks           Chunk[]
+  photoComparisons PhotoComparison[]
+  claims           Claim[]
 
   @@map("users")
 }
@@ -136,9 +140,12 @@ model Case {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  user  User   @relation(fields: [userId], references: [id], onDelete: Restrict)
-  rooms Room[]
-  items Item[]
+  user             User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  rooms            Room[]
+  items            Item[]
+  documents        Document[]
+  photoComparisons PhotoComparison[]
+  claims           Claim[]
 
   @@index([userId])
   @@map("cases")
@@ -154,7 +161,9 @@ model Room {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   // Rooms are pure child data of a case, so they are deleted with it.
-  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case             Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  documents        Document[]
+  photoComparisons PhotoComparison[]
 
   @@index([caseId, sortOrder])
   @@map("rooms")
@@ -188,14 +197,363 @@ model Item {
   needsReview      Boolean @default(false) @map("needs_review")
   notes            String?
 
+  // The main receipt for this item.
+  primaryDocumentId String? @map("primary_document_id")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  user User  @relation(fields: [userId], references: [id], onDelete: Restrict)
-  case Case? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  user            User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  case            Case?      @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  primaryDocument Document?  @relation("ItemPrimaryDocument", fields: [primaryDocumentId], references: [id], onDelete: SetNull)
+  documents       Document[] @relation("ItemDocuments")
+  claims          Claim[]
 
   @@index([userId, status])
   @@index([userId, warrantyEndsAt])
   @@index([userId, returnDeadline])
   @@map("items")
+}
+
+// ─────────────────────────────────────────────
+// Document and chunk enums
+// ─────────────────────────────────────────────
+
+enum DocumentKind {
+  RECEIPT
+  INVOICE
+  WARRANTY_CARD
+  MANUAL
+  PHOTO
+  LEASE
+  EMAIL
+  LETTER_PDF
+  OTHER
+}
+
+enum DocumentSource {
+  UPLOAD
+  EMAIL
+  SYSTEM
+}
+
+enum DocumentStatus {
+  PENDING_UPLOAD
+  UPLOADED
+  PROCESSING
+  READY
+  NEEDS_REVIEW
+  FAILED
+  DELETED
+}
+
+enum MovePhase {
+  MOVE_IN
+  MOVE_OUT
+}
+
+// ─────────────────────────────────────────────
+// Documents and RAG chunks
+// ─────────────────────────────────────────────
+
+model Document {
+  id     String  @id @default(cuid())
+  userId String  @map("user_id")
+  itemId String? @map("item_id")
+  caseId String? @map("case_id")
+  roomId String? @map("room_id")
+
+  // Photos only: tags a rental photo as move-in or move-out.
+  movePhase MovePhase? @map("move_phase")
+
+  kind   DocumentKind
+  source DocumentSource
+  status DocumentStatus
+
+  originalFilename String @map("original_filename")
+  mimeType         String @map("mime_type")
+  sizeBytes        Int    @map("size_bytes")
+
+  // R2 object key. Never changes after verification.
+  storageKey     String    @unique @map("storage_key")
+  // Declared by the browser, then re-verified server-side. Never changes after verification.
+  sha256         String
+  hashVerifiedAt DateTime? @map("hash_verified_at")
+
+  thumbnailKey String?   @map("thumbnail_key")
+  pageCount    Int?      @map("page_count")
+  // EXIF date for photos, or user-provided.
+  capturedAt   DateTime? @map("captured_at")
+
+  extractedText            String? @map("extracted_text") @db.Text
+  // Validated structured-output result from the LLM.
+  extraction               Json?
+  classificationConfidence Float?  @map("classification_confidence")
+  // User-safe message shown when processing fails.
+  errorMessage             String? @map("error_message")
+
+  // Set for attachments pulled out of an .eml or forwarded email.
+  parentDocumentId String? @map("parent_document_id")
+  // Set when the document came from a forwarded email (relation added with inbound_emails).
+  inboundEmailId   String? @map("inbound_email_id")
+
+  // Soft delete: the row stays so the evidence chain stays intact.
+  deletedAt DateTime? @map("deleted_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user               User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  item               Item?             @relation("ItemDocuments", fields: [itemId], references: [id], onDelete: SetNull)
+  case               Case?             @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  room               Room?             @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  parentDocument     Document?         @relation("DocumentAttachments", fields: [parentDocumentId], references: [id], onDelete: SetNull)
+  attachments        Document[]        @relation("DocumentAttachments")
+  primaryForItems    Item[]            @relation("ItemPrimaryDocument")
+  chunks             Chunk[]
+  moveInComparisons  PhotoComparison[] @relation("ComparisonMoveInPhoto")
+  moveOutComparisons PhotoComparison[] @relation("ComparisonMoveOutPhoto")
+  letterForClaims    Claim[]           @relation("ClaimLetterDocument")
+  claimLinks         ClaimDocument[]
+
+  @@index([userId, status])
+  @@index([userId, kind])
+  @@index([itemId])
+  @@index([caseId, roomId, movePhase])
+  @@map("documents")
+}
+
+model Chunk {
+  id         String @id @default(cuid())
+  userId     String @map("user_id")
+  documentId String @map("document_id")
+
+  // Denormalized copies so search can filter without joining documents.
+  itemId String?      @map("item_id")
+  caseId String?      @map("case_id")
+  kind   DocumentKind
+
+  chunkIndex Int    @map("chunk_index")
+  pageNumber Int?   @map("page_number")
+  content    String @db.Text
+  tokenCount Int    @map("token_count")
+
+  // Prisma cannot read or write these two columns; raw SQL does (see src/server/db/sql).
+  embedding  Unsupported("vector(768)")
+  contentTsv Unsupported("tsvector")?   @map("content_tsv")
+
+  // Embedding model name and dimension, page info, etc.
+  metadata Json @default("{}")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // Chunks are derived data, so they are deleted with their document.
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([userId])
+  @@index([userId, itemId])
+  @@index([userId, caseId])
+  @@map("chunks")
+}
+
+// ─────────────────────────────────────────────
+// Comparison and claim enums
+// ─────────────────────────────────────────────
+
+enum ComparisonStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum FindingSeverity {
+  MINOR
+  MODERATE
+  MAJOR
+}
+
+enum FindingDecision {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum ClaimType {
+  WARRANTY
+  RETURN
+  DEPOSIT_DISPUTE
+}
+
+enum ClaimStatus {
+  DRAFTING
+  NEEDS_INPUT
+  AWAITING_APPROVAL
+  APPROVED
+  SENT
+  REJECTED
+  NOT_ELIGIBLE
+  FAILED
+  CANCELLED
+}
+
+enum Eligibility {
+  ELIGIBLE
+  NOT_ELIGIBLE
+  UNCERTAIN
+}
+
+enum RevisionAuthor {
+  AI
+  USER
+}
+
+// ─────────────────────────────────────────────
+// Rental photo comparison
+// ─────────────────────────────────────────────
+
+model PhotoComparison {
+  id     String @id @default(cuid())
+  userId String @map("user_id")
+  caseId String @map("case_id")
+  roomId String @map("room_id")
+
+  moveInDocumentId  String @map("move_in_document_id")
+  moveOutDocumentId String @map("move_out_document_id")
+
+  status      ComparisonStatus @default(PENDING)
+  summary     String?
+  modelName   String?          @map("model_name")
+  completedAt DateTime?        @map("completed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user            User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  case            Case                @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  room            Room                @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  moveInDocument  Document            @relation("ComparisonMoveInPhoto", fields: [moveInDocumentId], references: [id], onDelete: Restrict)
+  moveOutDocument Document            @relation("ComparisonMoveOutPhoto", fields: [moveOutDocumentId], references: [id], onDelete: Restrict)
+  findings        ComparisonFinding[]
+
+  @@index([userId])
+  @@index([caseId, roomId])
+  @@map("photo_comparisons")
+}
+
+model ComparisonFinding {
+  id           String @id @default(cuid())
+  comparisonId String @map("comparison_id")
+
+  area        String
+  description String
+  severity    FindingSeverity
+  // Model confidence from 0 to 1.
+  confidence  Float
+  // Where in the photo the difference is (flexible JSON).
+  regionHint  Json?           @map("region_hint")
+
+  // The AI only suggests; the user confirms or rejects each finding.
+  decision  FindingDecision @default(PENDING)
+  decidedAt DateTime?       @map("decided_at")
+  userNote  String?         @map("user_note")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Findings are pure child data of a comparison.
+  comparison PhotoComparison @relation(fields: [comparisonId], references: [id], onDelete: Cascade)
+
+  @@index([comparisonId])
+  @@map("comparison_findings")
+}
+
+// ─────────────────────────────────────────────
+// Claims
+// ─────────────────────────────────────────────
+
+model Claim {
+  // The id is generated in code (not by the database) because graphThreadId is built from it.
+  id     String  @id
+  userId String  @map("user_id")
+  // App rule: at least one of itemId / caseId is set.
+  itemId String? @map("item_id")
+  caseId String? @map("case_id")
+
+  type   ClaimType
+  status ClaimStatus
+
+  // The user's own words describing the problem.
+  issueDescription String @map("issue_description") @db.Text
+
+  eligibility          Eligibility?
+  eligibilityReasoning String?      @map("eligibility_reasoning") @db.Text
+  // Deterministic facts computed in code (dates, days left), not by the LLM.
+  eligibilityFacts     Json?        @map("eligibility_facts")
+
+  // LangGraph thread id, always "claim:<id>". Used to resume a paused graph.
+  graphThreadId String @unique @map("graph_thread_id")
+
+  recipientEmail String? @map("recipient_email")
+  // Latest AI/user draft, and the approved final text.
+  draftSubject   String? @map("draft_subject")
+  draftBody      String? @map("draft_body") @db.Text
+  finalBody      String? @map("final_body") @db.Text
+
+  // The generated PDF, stored as a document.
+  letterDocumentId String?   @map("letter_document_id")
+  approvedAt       DateTime? @map("approved_at")
+  sentAt           DateTime? @map("sent_at")
+  resendMessageId  String?   @map("resend_message_id")
+  failureReason    String?   @map("failure_reason")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  item           Item?           @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  case           Case?           @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  letterDocument Document?       @relation("ClaimLetterDocument", fields: [letterDocumentId], references: [id], onDelete: SetNull)
+  revisions      ClaimRevision[]
+  documents      ClaimDocument[]
+
+  @@index([userId, status])
+  @@map("claims")
+}
+
+// Every AI draft and every user edit is a new row, so nothing is overwritten.
+model ClaimRevision {
+  id      String         @id @default(cuid())
+  claimId String         @map("claim_id")
+  version Int
+  subject String
+  body    String         @db.Text
+  author  RevisionAuthor
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+
+  @@unique([claimId, version])
+  @@map("claim_revisions")
+}
+
+// Join table: which documents support a claim.
+model ClaimDocument {
+  claimId       String  @map("claim_id")
+  documentId    String  @map("document_id")
+  relevanceNote String? @map("relevance_note")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  claim    Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@id([claimId, documentId])
+  @@map("claim_documents")
 }
