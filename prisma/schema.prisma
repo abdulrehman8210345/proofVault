@@ -41,6 +41,14 @@ model User {
   chunks           Chunk[]
   photoComparisons PhotoComparison[]
   claims           Claim[]
+  reminders        Reminder[]
+  evidenceEvents   EvidenceEvent[]
+  purchases        Purchase[]
+  creditLedger     CreditLedger[]
+  usageCounters    UsageCounter[]
+  inboundEmails    InboundEmail[]
+  askSessions      AskSession[]
+  aiRuns           AiRun[]
 
   @@map("users")
 }
@@ -146,6 +154,7 @@ model Case {
   documents        Document[]
   photoComparisons PhotoComparison[]
   claims           Claim[]
+  reminders        Reminder[]
 
   @@index([userId])
   @@map("cases")
@@ -208,6 +217,7 @@ model Item {
   primaryDocument Document?  @relation("ItemPrimaryDocument", fields: [primaryDocumentId], references: [id], onDelete: SetNull)
   documents       Document[] @relation("ItemDocuments")
   claims          Claim[]
+  reminders       Reminder[]
 
   @@index([userId, status])
   @@index([userId, warrantyEndsAt])
@@ -315,6 +325,7 @@ model Document {
   moveOutComparisons PhotoComparison[] @relation("ComparisonMoveOutPhoto")
   letterForClaims    Claim[]           @relation("ClaimLetterDocument")
   claimLinks         ClaimDocument[]
+  inboundEmail       InboundEmail?     @relation(fields: [inboundEmailId], references: [id], onDelete: SetNull)
 
   @@index([userId, status])
   @@index([userId, kind])
@@ -519,6 +530,7 @@ model Claim {
   letterDocument Document?       @relation("ClaimLetterDocument", fields: [letterDocumentId], references: [id], onDelete: SetNull)
   revisions      ClaimRevision[]
   documents      ClaimDocument[]
+  creditEntries  CreditLedger[]
 
   @@index([userId, status])
   @@map("claims")
@@ -556,4 +568,376 @@ model ClaimDocument {
 
   @@id([claimId, documentId])
   @@map("claim_documents")
+}
+
+// ─────────────────────────────────────────────
+// Reminder, evidence and billing enums
+// ─────────────────────────────────────────────
+
+enum ReminderType {
+  WARRANTY_EXPIRY
+  RETURN_DEADLINE
+  LEASE_END
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  CANCELLED
+  FAILED
+}
+
+enum EvidenceEventType {
+  DOCUMENT_UPLOADED
+  DOCUMENT_VERIFIED
+  DOCUMENT_DELETED
+  ITEM_CREATED
+  ITEM_FIELD_CHANGED
+  COMPARISON_COMPLETED
+  FINDING_DECIDED
+  CLAIM_DRAFTED
+  CLAIM_APPROVED
+  CLAIM_SENT
+  PURCHASE_COMPLETED
+  CHAIN_VERIFIED
+  REPORT_GENERATED
+}
+
+enum PurchaseStatus {
+  PENDING
+  PAID
+  REFUNDED
+  FAILED
+}
+
+enum CreditType {
+  CASE_SLOT
+  CLAIM
+  DOCUMENT_BONUS
+}
+
+enum CreditReason {
+  PURCHASE
+  CLAIM_RESERVED
+  CLAIM_REFUNDED
+  REFUND
+}
+
+enum UsageMetric {
+  DOCUMENTS
+  AI_QUESTIONS
+  CLAIM_DRAFTS
+  COMPARISONS
+}
+
+// ─────────────────────────────────────────────
+// Reminders
+// ─────────────────────────────────────────────
+
+model Reminder {
+  id     String  @id @default(cuid())
+  userId String  @map("user_id")
+  itemId String? @map("item_id")
+  caseId String? @map("case_id")
+
+  type      ReminderType
+  remindAt  DateTime       @map("remind_at")
+  status    ReminderStatus @default(PENDING)
+  // Makes creation idempotent, e.g. "item:<id>:warranty:30d".
+  dedupeKey String         @unique @map("dedupe_key")
+  sentAt    DateTime?      @map("sent_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  item Item? @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  case Case? @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([status, remindAt])
+  @@index([userId])
+  @@map("reminders")
+}
+
+// ─────────────────────────────────────────────
+// Evidence hash chain (append-only, enforced by a DB trigger)
+// ─────────────────────────────────────────────
+
+// No updatedAt: rows are never updated.
+model EvidenceEvent {
+  id     String @id @default(cuid())
+  userId String @map("user_id")
+  // Position in this user's chain: 1, 2, 3, ... with no gaps.
+  seq    Int
+
+  type        EvidenceEventType
+  subjectType String            @map("subject_type")
+  subjectId   String            @map("subject_id")
+  payload     Json
+
+  payloadHash String   @map("payload_hash")
+  prevHash    String   @map("prev_hash")
+  eventHash   String   @map("event_hash")
+  // HMAC-SHA256 of eventHash with EVIDENCE_SIGNING_SECRET.
+  signature   String
+  occurredAt  DateTime @map("occurred_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, seq])
+  @@map("evidence_events")
+}
+
+// ─────────────────────────────────────────────
+// Billing: purchases, credit ledger, usage counters
+// ─────────────────────────────────────────────
+
+model Purchase {
+  id         String @id @default(cuid())
+  userId     String @map("user_id")
+  productKey String @map("product_key")
+
+  stripeCheckoutSessionId String  @unique @map("stripe_checkout_session_id")
+  stripePaymentIntentId   String? @map("stripe_payment_intent_id")
+
+  // Money in integer minor units (cents).
+  amountMinor Int            @map("amount_minor")
+  currency    String         @default("USD")
+  status      PurchaseStatus @default(PENDING)
+  paidAt      DateTime?      @map("paid_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  creditEntries CreditLedger[]
+
+  @@index([userId])
+  @@map("purchases")
+}
+
+// Append-only: balance = SUM(delta). Never update rows; add a reversal row instead.
+model CreditLedger {
+  id         String       @id @default(cuid())
+  userId     String       @map("user_id")
+  creditType CreditType   @map("credit_type")
+  delta      Int
+  reason     CreditReason
+
+  purchaseId String? @map("purchase_id")
+  claimId    String? @map("claim_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  purchase Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  claim    Claim?    @relation(fields: [claimId], references: [id], onDelete: Restrict)
+
+  @@index([userId, creditType])
+  @@map("credit_ledger")
+}
+
+model UsageCounter {
+  id        String      @id @default(cuid())
+  userId    String      @map("user_id")
+  metric    UsageMetric
+  // "lifetime" or a UTC date such as "2026-11-20".
+  periodKey String      @map("period_key")
+  count     Int         @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, metric, periodKey])
+  @@map("usage_counters")
+}
+
+// ─────────────────────────────────────────────
+// Email, Ask and AI-tracking enums
+// ─────────────────────────────────────────────
+
+enum InboundEmailStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum AskScopeType {
+  ALL
+  ITEM
+  CASE
+}
+
+enum AskRole {
+  USER
+  ASSISTANT
+}
+
+enum AskGrounding {
+  GROUNDED
+  PARTIAL
+  NOT_FOUND
+}
+
+enum AiRunKind {
+  CLASSIFY
+  EXTRACT
+  EMBED
+  QA
+  ELIGIBILITY
+  DRAFT
+  CRITIQUE
+  COMPARE_PHOTOS
+}
+
+enum AiProvider {
+  GEMINI
+  GROQ
+}
+
+enum AiRunStatus {
+  OK
+  ERROR
+}
+
+// ─────────────────────────────────────────────
+// Webhook idempotency
+// ─────────────────────────────────────────────
+
+// A provider event id can only be recorded once, so retries are harmless.
+model WebhookEvent {
+  id          String             @id @default(cuid())
+  provider    String
+  externalId  String             @map("external_id")
+  type        String
+  status      WebhookEventStatus @default(RECEIVED)
+  processedAt DateTime?          @map("processed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([provider, externalId])
+  @@map("webhook_events")
+}
+
+// ─────────────────────────────────────────────
+// Inbound (forwarded) email
+// ─────────────────────────────────────────────
+
+model InboundEmail {
+  id     String @id @default(cuid())
+  userId String @map("user_id")
+
+  // Unique, so a provider retrying the same message does nothing.
+  providerMessageId String   @unique @map("provider_message_id")
+  fromAddress       String   @map("from_address")
+  subject           String
+  receivedAt        DateTime @map("received_at")
+
+  // Raw message saved in R2.
+  rawStorageKey   String             @map("raw_storage_key")
+  attachmentCount Int                @default(0) @map("attachment_count")
+  status          InboundEmailStatus @default(RECEIVED)
+  errorMessage    String?            @map("error_message")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  documents Document[]
+
+  @@index([userId, receivedAt])
+  @@map("inbound_emails")
+}
+
+// ─────────────────────────────────────────────
+// Ask (saved conversations)
+// ─────────────────────────────────────────────
+
+model AskSession {
+  id        String       @id @default(cuid())
+  userId    String       @map("user_id")
+  title     String
+  scopeType AskScopeType @default(ALL) @map("scope_type")
+  // The item or case id when the scope is not ALL.
+  scopeId   String?      @map("scope_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  messages AskMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("ask_sessions")
+}
+
+model AskMessage {
+  id        String  @id @default(cuid())
+  sessionId String  @map("session_id")
+  role      AskRole
+  content   String  @db.Text
+
+  // Source chunks the answer cites.
+  citations Json?
+  grounding AskGrounding?
+  aiRunId   String?       @map("ai_run_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Messages are pure child data of a session.
+  session AskSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  aiRun   AiRun?     @relation(fields: [aiRunId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+  @@map("ask_messages")
+}
+
+// ─────────────────────────────────────────────
+// AI usage tracking
+// ─────────────────────────────────────────────
+
+// One row per model call: cost, latency, errors, and how often the fallback model ran.
+model AiRun {
+  id     String  @id @default(cuid())
+  userId String? @map("user_id")
+
+  kind          AiRunKind
+  provider      AiProvider
+  model         String
+  // Version of the prompt file used, to correlate quality with prompt changes.
+  promptVersion String?    @map("prompt_version")
+
+  inputTokens  Int?        @map("input_tokens")
+  outputTokens Int?        @map("output_tokens")
+  latencyMs    Int?        @map("latency_ms")
+  status       AiRunStatus
+  errorCode    String?     @map("error_code")
+
+  langsmithRunId String? @map("langsmith_run_id")
+  subjectType    String? @map("subject_type")
+  subjectId      String? @map("subject_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  askMessages AskMessage[]
+
+  @@index([userId, createdAt])
+  @@index([kind, createdAt])
+  @@map("ai_runs")
 }
