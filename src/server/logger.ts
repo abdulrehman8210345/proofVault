@@ -9,9 +9,7 @@ const isDevelopment = env.NODE_ENV === "development";
 
 const rootLogger = pino({
   level: env.LOG_LEVEL,
-  // Safety net: never print these fields even if someone logs them by mistake.
   redact: ["password", "token", "secret", "*.password", "*.token", "*.secret"],
-  // Pretty output in development, plain JSON in production.
   transport: isDevelopment
     ? { target: "pino-pretty", options: { colorize: true } }
     : undefined,
@@ -19,7 +17,7 @@ const rootLogger = pino({
 
 type LoggerContext = {
   module: string;
-  userId?: string; // the id only, never the email address
+  userId?: string;
   correlationId?: string;
 };
 
@@ -27,7 +25,6 @@ export function createCorrelationId(): string {
   return randomUUID();
 }
 
-/** Child logger: every line it writes carries the same context fields. */
 export function createLogger({ module, userId, correlationId }: LoggerContext) {
   return rootLogger.child({
     module,
