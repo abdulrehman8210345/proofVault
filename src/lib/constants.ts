@@ -15,3 +15,31 @@ export const PROTECTED_PATH_PREFIXES = [
   "/billing",
   "/settings",
 ] as const;
+
+export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+export const MAX_FILES_PER_BATCH = 10;
+
+export const ALLOWED_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "message/rfc822",
+] as const;
+
+export type AllowedMimeType = (typeof ALLOWED_MIME_TYPES)[number];
+
+export const FREE_PLAN_LIMITS = {
+  documents: 30,
+  aiQuestionsPerDay: 10,
+  cases: 1,
+  claimDrafts: 1,
+  comparisonRooms: 1,
+} as const;
+
+export const DISPUTE_PACK_BONUS = {
+  documents: 100,
+  aiQuestionsPerDay: 50,
+  cases: 1,
+  claimDrafts: 1,
+} as const;
