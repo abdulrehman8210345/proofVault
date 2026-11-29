@@ -1,0 +1,43 @@
+import "server-only";
+
+import type { Prisma } from "@/generated/prisma/client";
+import { DocumentStatus } from "@/generated/prisma/enums";
+import { prisma } from "@/server/db/client";
+
+export type NewPendingDocument = Omit<Prisma.DocumentCreateManyInput, "status">;
+
+export async function createPendingDocuments(documents: NewPendingDocument[]): Promise<void> {
+  await prisma.document.createMany({
+    data: documents.map((document) => ({
+      ...document,
+      status: DocumentStatus.PENDING_UPLOAD,
+    })),
+  });
+}
+
+export function findDocumentForUser(userId: string, documentId: string) {
+  return prisma.document.findFirst({
+    where: { id: documentId, userId, deletedAt: null },
+  });
+}
+
+export async function markDocumentUploaded(userId: string, documentId: string): Promise<boolean> {
+  const { count } = await prisma.document.updateMany({
+    where: { id: documentId, userId, status: DocumentStatus.PENDING_UPLOAD },
+    data: { status: DocumentStatus.UPLOADED },
+  });
+
+  return count === 1;
+}
+
+export async function itemBelongsToUser(userId: string, itemId: string): Promise<boolean> {
+  return (await prisma.item.count({ where: { id: itemId, userId } })) > 0;
+}
+
+export async function caseBelongsToUser(userId: string, caseId: string): Promise<boolean> {
+  return (await prisma.case.count({ where: { id: caseId, userId } })) > 0;
+}
+
+export async function roomBelongsToUser(userId: string, roomId: string): Promise<boolean> {
+  return (await prisma.room.count({ where: { id: roomId, case: { userId } } })) > 0;
+}
