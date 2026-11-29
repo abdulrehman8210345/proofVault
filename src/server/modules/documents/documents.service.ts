@@ -6,12 +6,14 @@ import {
   DocumentKind,
   DocumentSource,
   DocumentStatus,
+  EvidenceEventType,
   UsageMetric,
 } from "@/generated/prisma/enums";
 import { LIFETIME_PERIOD_KEY } from "@/lib/constants";
 import type { UploadFileInput } from "@/lib/validators/upload.schema";
 import { consumeQuota } from "@/server/db/sql/consume-quota";
 import { refundQuota } from "@/server/db/sql/refund-quota";
+import { withTransaction } from "@/server/db/transaction";
 import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
 import {
   createDownloadUrl,
@@ -22,6 +24,7 @@ import {
 import { buildStorageKey } from "@/server/integrations/storage-key";
 import { createLogger } from "@/server/logger";
 import { getDocumentLimit } from "@/server/modules/billing/billing.entitlements";
+import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
 
 import {
   caseBelongsToUser,
@@ -76,23 +79,44 @@ export async function requestUploadUrls(
   });
 
   try {
-    await createPendingDocuments(
-      uploads.map(({ documentId, storageKey, file }) => ({
-        id: documentId,
-        userId,
-        itemId: file.itemId,
-        caseId: file.caseId,
-        roomId: file.roomId,
-        movePhase: file.movePhase,
-        kind: file.kind ?? defaultKind(file.mimeType),
-        source: DocumentSource.UPLOAD,
-        originalFilename: file.filename,
-        mimeType: file.mimeType,
-        sizeBytes: file.sizeBytes,
-        storageKey,
-        sha256: file.sha256,
-      })),
-    );
+    await withTransaction(async (tx) => {
+      await createPendingDocuments(
+        uploads.map(({ documentId, storageKey, file }) => ({
+          id: documentId,
+          userId,
+          itemId: file.itemId,
+          caseId: file.caseId,
+          roomId: file.roomId,
+          movePhase: file.movePhase,
+          kind: file.kind ?? defaultKind(file.mimeType),
+          source: DocumentSource.UPLOAD,
+          originalFilename: file.filename,
+          mimeType: file.mimeType,
+          sizeBytes: file.sizeBytes,
+          storageKey,
+          sha256: file.sha256,
+        })),
+        tx,
+      );
+
+      for (const { documentId, file } of uploads) {
+        await appendEvent(
+          {
+            userId,
+            type: EvidenceEventType.DOCUMENT_UPLOADED,
+            subjectType: EVIDENCE_SUBJECT.DOCUMENT,
+            subjectId: documentId,
+            payload: {
+              documentId,
+              sha256: file.sha256,
+              sizeBytes: file.sizeBytes,
+              mimeType: file.mimeType,
+            },
+          },
+          tx,
+        );
+      }
+    });
   } catch (error) {
     await refundQuota({
       userId,

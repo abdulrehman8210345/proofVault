@@ -3,11 +3,15 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { DocumentStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
+import type { DbClient } from "@/server/db/transaction";
 
 export type NewPendingDocument = Omit<Prisma.DocumentCreateManyInput, "status">;
 
-export async function createPendingDocuments(documents: NewPendingDocument[]): Promise<void> {
-  await prisma.document.createMany({
+export async function createPendingDocuments(
+  documents: NewPendingDocument[],
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.document.createMany({
     data: documents.map((document) => ({
       ...document,
       status: DocumentStatus.PENDING_UPLOAD,
