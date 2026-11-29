@@ -16,6 +16,8 @@ export const PROTECTED_PATH_PREFIXES = [
   "/settings",
 ] as const;
 
+export const LIFETIME_PERIOD_KEY = "lifetime";
+
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 export const MAX_FILES_PER_BATCH = 10;
 

@@ -1,0 +1,160 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+
+import {
+  DocumentKind,
+  DocumentSource,
+  DocumentStatus,
+  UsageMetric,
+} from "@/generated/prisma/enums";
+import { LIFETIME_PERIOD_KEY } from "@/lib/constants";
+import type { UploadFileInput } from "@/lib/validators/upload.schema";
+import { consumeQuota } from "@/server/db/sql/consume-quota";
+import { refundQuota } from "@/server/db/sql/refund-quota";
+import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
+import {
+  createDownloadUrl,
+  createUploadUrl,
+  headObject,
+  type SignedUpload,
+} from "@/server/integrations/storage";
+import { buildStorageKey } from "@/server/integrations/storage-key";
+import { createLogger } from "@/server/logger";
+import { getDocumentLimit } from "@/server/modules/billing/billing.entitlements";
+
+import {
+  caseBelongsToUser,
+  createPendingDocuments,
+  findDocumentForUser,
+  itemBelongsToUser,
+  markDocumentFailed,
+  markDocumentUploaded,
+  roomBelongsToUser,
+} from "./documents.repository";
+
+export type SignedDocumentUpload = SignedUpload & { documentId: string };
+
+function uniqueDefined(values: Array<string | undefined>): string[] {
+  return [...new Set(values.filter((value): value is string => Boolean(value)))];
+}
+
+function defaultKind(mimeType: string): DocumentKind {
+  return mimeType === "message/rfc822" ? DocumentKind.EMAIL : DocumentKind.OTHER;
+}
+
+async function assertLinksBelongToUser(userId: string, files: UploadFileInput[]): Promise<void> {
+  const checks = [
+    ...uniqueDefined(files.map((file) => file.itemId)).map((id) => itemBelongsToUser(userId, id)),
+    ...uniqueDefined(files.map((file) => file.caseId)).map((id) => caseBelongsToUser(userId, id)),
+    ...uniqueDefined(files.map((file) => file.roomId)).map((id) => roomBelongsToUser(userId, id)),
+  ];
+
+  const results = await Promise.all(checks);
+  if (results.includes(false)) throw new NotFoundError();
+}
+
+export async function requestUploadUrls(
+  userId: string,
+  files: UploadFileInput[],
+): Promise<SignedDocumentUpload[]> {
+  await assertLinksBelongToUser(userId, files);
+
+  const quota = await consumeQuota({
+    userId,
+    metric: UsageMetric.DOCUMENTS,
+    periodKey: LIFETIME_PERIOD_KEY,
+    limit: await getDocumentLimit(userId),
+    amount: files.length,
+  });
+  if (!quota.allowed) throw new QuotaError("You have reached your document limit.");
+
+  const uploads = files.map((file) => {
+    const documentId = randomUUID();
+    const storageKey = buildStorageKey({ userId, documentId, filename: file.filename });
+    return { documentId, storageKey, file };
+  });
+
+  try {
+    await createPendingDocuments(
+      uploads.map(({ documentId, storageKey, file }) => ({
+        id: documentId,
+        userId,
+        itemId: file.itemId,
+        caseId: file.caseId,
+        roomId: file.roomId,
+        movePhase: file.movePhase,
+        kind: file.kind ?? defaultKind(file.mimeType),
+        source: DocumentSource.UPLOAD,
+        originalFilename: file.filename,
+        mimeType: file.mimeType,
+        sizeBytes: file.sizeBytes,
+        storageKey,
+        sha256: file.sha256,
+      })),
+    );
+  } catch (error) {
+    await refundQuota({
+      userId,
+      metric: UsageMetric.DOCUMENTS,
+      periodKey: LIFETIME_PERIOD_KEY,
+      amount: files.length,
+    });
+    throw error;
+  }
+
+  createLogger({ module: "documents", userId }).info(
+    { event: "documents.upload_signed", count: files.length },
+    "Upload URLs issued",
+  );
+
+  return Promise.all(
+    uploads.map(async ({ documentId, storageKey, file }) => ({
+      documentId,
+      ...(await createUploadUrl({
+        key: storageKey,
+        contentType: file.mimeType,
+        sizeBytes: file.sizeBytes,
+      })),
+    })),
+  );
+}
+
+export async function completeUpload(
+  userId: string,
+  documentId: string,
+): Promise<{ status: DocumentStatus }> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+
+  if (document.status !== DocumentStatus.PENDING_UPLOAD) {
+    return { status: document.status };
+  }
+
+  const stored = await headObject(document.storageKey);
+  if (!stored) throw new ConflictError("The file has not finished uploading.");
+
+  if (stored.sizeBytes !== document.sizeBytes) {
+    await markDocumentFailed(userId, documentId, "The uploaded file size did not match.");
+    throw new IntegrityError("The uploaded file size did not match.");
+  }
+
+  await markDocumentUploaded(userId, documentId);
+
+  return { status: DocumentStatus.UPLOADED };
+}
+
+export async function getDocumentDownloadUrl(
+  userId: string,
+  documentId: string,
+  inline: boolean,
+): Promise<string> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document || document.status === DocumentStatus.PENDING_UPLOAD) throw new NotFoundError();
+
+  return createDownloadUrl({
+    key: document.storageKey,
+    filename: document.originalFilename,
+    inline,
+  });
+}
