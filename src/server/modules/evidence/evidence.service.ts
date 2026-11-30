@@ -11,7 +11,15 @@ import {
   sha256Hex,
   signEventHash,
 } from "./evidence.hashing";
-import { findLastEvent, insertEvent, lockUserChain } from "./evidence.repository";
+import {
+  findLastEvent,
+  insertEvent,
+  listEventsNewestFirst,
+  lockUserChain,
+} from "./evidence.repository";
+
+const DEFAULT_EVENT_PAGE_SIZE = 50;
+const MAX_EVENT_PAGE_SIZE = 200;
 
 export const EVIDENCE_SUBJECT = {
   DOCUMENT: "document",
@@ -71,4 +79,21 @@ async function appendInTransaction(db: DbClient, params: AppendEventParams) {
 export function appendEvent(params: AppendEventParams, db?: DbClient) {
   if (db) return appendInTransaction(db, params);
   return withTransaction((tx) => appendInTransaction(tx, params));
+}
+
+type ListEventsOptions = {
+  limit?: number;
+  beforeSeq?: number;
+  type?: EvidenceEventType;
+};
+
+export function listEvents(userId: string, options: ListEventsOptions = {}) {
+  const limit = Math.min(options.limit ?? DEFAULT_EVENT_PAGE_SIZE, MAX_EVENT_PAGE_SIZE);
+
+  return listEventsNewestFirst({
+    userId,
+    limit,
+    beforeSeq: options.beforeSeq,
+    type: options.type,
+  });
 }
