@@ -18,6 +18,9 @@ export const env = createEnv({
     STORAGE_SECRET_ACCESS_KEY: z.string().min(1),
     STORAGE_BUCKET: z.string().min(1),
     EVIDENCE_SIGNING_SECRET: z.string().min(32),
+    INNGEST_DEV: z.string().optional(),
+    INNGEST_EVENT_KEY: z.string().optional(),
+    INNGEST_SIGNING_KEY: z.string().optional(),
   },
 
   client: {
@@ -40,6 +43,9 @@ export const env = createEnv({
     STORAGE_SECRET_ACCESS_KEY: process.env.STORAGE_SECRET_ACCESS_KEY,
     STORAGE_BUCKET: process.env.STORAGE_BUCKET,
     EVIDENCE_SIGNING_SECRET: process.env.EVIDENCE_SIGNING_SECRET,
+    INNGEST_DEV: process.env.INNGEST_DEV,
+    INNGEST_EVENT_KEY: process.env.INNGEST_EVENT_KEY,
+    INNGEST_SIGNING_KEY: process.env.INNGEST_SIGNING_KEY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
 

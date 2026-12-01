@@ -34,6 +34,15 @@ export async function markDocumentUploaded(userId: string, documentId: string): 
   return count === 1;
 }
 
+export async function markDocumentProcessing(userId: string, documentId: string): Promise<boolean> {
+  const { count } = await prisma.document.updateMany({
+    where: { id: documentId, userId, status: DocumentStatus.UPLOADED },
+    data: { status: DocumentStatus.PROCESSING },
+  });
+
+  return count === 1;
+}
+
 export async function markDocumentFailed(
   userId: string,
   documentId: string,

@@ -22,6 +22,8 @@ import {
   type SignedUpload,
 } from "@/server/integrations/storage";
 import { buildStorageKey } from "@/server/integrations/storage-key";
+import { documentUploaded } from "@/server/inngest/events";
+import { inngest } from "@/server/inngest/client";
 import { createLogger } from "@/server/logger";
 import { getDocumentLimit } from "@/server/modules/billing/billing.entitlements";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
@@ -32,6 +34,7 @@ import {
   findDocumentForUser,
   itemBelongsToUser,
   markDocumentFailed,
+  markDocumentProcessing,
   markDocumentUploaded,
   roomBelongsToUser,
 } from "./documents.repository";
@@ -164,8 +167,34 @@ export async function completeUpload(
   }
 
   await markDocumentUploaded(userId, documentId);
+  await requestProcessing(userId, documentId);
 
   return { status: DocumentStatus.UPLOADED };
+}
+
+export async function requestProcessing(userId: string, documentId: string): Promise<void> {
+  try {
+    await inngest.send(documentUploaded.create({ documentId, userId }));
+  } catch (error) {
+    createLogger({ module: "documents", userId }).error(
+      { err: error, event: "documents.processing_not_queued", documentId },
+      "Could not queue document processing",
+    );
+  }
+}
+
+export async function beginDocumentProcessing(
+  userId: string,
+  documentId: string,
+): Promise<{ proceed: boolean }> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+
+  if (document.status === DocumentStatus.PROCESSING) return { proceed: true };
+  if (document.status !== DocumentStatus.UPLOADED) return { proceed: false };
+
+  const started = await markDocumentProcessing(userId, documentId);
+  return { proceed: started };
 }
 
 export async function getDocumentDownloadUrl(
