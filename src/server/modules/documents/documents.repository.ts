@@ -43,6 +43,19 @@ export async function markDocumentProcessing(userId: string, documentId: string)
   return count === 1;
 }
 
+export async function markHashVerified(
+  userId: string,
+  documentId: string,
+  db: DbClient = prisma,
+): Promise<boolean> {
+  const { count } = await db.document.updateMany({
+    where: { id: documentId, userId, hashVerifiedAt: null },
+    data: { hashVerifiedAt: new Date() },
+  });
+
+  return count === 1;
+}
+
 export async function markDocumentFailed(
   userId: string,
   documentId: string,

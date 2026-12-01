@@ -1,12 +1,14 @@
 import "server-only";
 
-import { NonRetriableError } from "inngest";
-
-import { NotFoundError } from "@/server/errors";
-import { beginDocumentProcessing } from "@/server/modules/documents/documents.service";
+import {
+  beginDocumentProcessing,
+  failDocumentProcessing,
+  verifyDocumentHash,
+} from "@/server/modules/documents/documents.service";
 
 import { inngest } from "../client";
-import { documentUploaded } from "../events";
+import { documentUploaded, documentUploadedSchema } from "../events";
+import { nonRetriableOnClientError } from "../non-retriable";
 
 export const processDocument = inngest.createFunction(
   {
@@ -14,22 +16,22 @@ export const processDocument = inngest.createFunction(
     triggers: [documentUploaded],
     concurrency: { limit: 2, key: "event.data.userId" },
     retries: 3,
+    onFailure: async ({ event }) => {
+      const { documentId, userId } = documentUploadedSchema.parse(event.data.event.data);
+      await failDocumentProcessing(userId, documentId);
+    },
   },
   async ({ event, step }) => {
     const { documentId, userId } = event.data;
 
-    const { proceed } = await step.run("begin-processing", async () => {
-      try {
-        return await beginDocumentProcessing(userId, documentId);
-      } catch (error) {
-        if (error instanceof NotFoundError) {
-          throw new NonRetriableError("Document not found");
-        }
-        throw error;
-      }
-    });
-
+    const { proceed } = await step.run("begin-processing", () =>
+      nonRetriableOnClientError(() => beginDocumentProcessing(userId, documentId)),
+    );
     if (!proceed) return { documentId, skipped: true };
+
+    await step.run("verify-hash", () =>
+      nonRetriableOnClientError(() => verifyDocumentHash(userId, documentId)),
+    );
 
     return { documentId, skipped: false };
   },

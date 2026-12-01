@@ -1,5 +1,8 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+import { Readable } from "node:stream";
+
 import {
   GetObjectCommand,
   HeadObjectCommand,
@@ -10,7 +13,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { env } from "@/env";
-import { ProviderError } from "@/server/errors";
+import { NotFoundError, ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
 
 import { sanitizeFilename } from "./storage-key";
@@ -117,4 +120,27 @@ export async function headObject(key: string): Promise<StoredObjectInfo | null> 
     logger.error({ err: error, event: "storage.head_failed" }, "Storage head request failed");
     throw new ProviderError();
   }
+}
+
+export async function computeObjectSha256(key: string): Promise<string> {
+  let body: unknown;
+
+  try {
+    const response = await s3.send(new GetObjectCommand({ Bucket: env.STORAGE_BUCKET, Key: key }));
+    body = response.Body;
+  } catch (error) {
+    if (error instanceof S3ServiceException && error.name === "NoSuchKey") {
+      throw new NotFoundError("The stored file is missing.");
+    }
+
+    logger.error({ err: error, event: "storage.get_failed" }, "Storage get request failed");
+    throw new ProviderError();
+  }
+
+  if (!(body instanceof Readable)) throw new ProviderError();
+
+  const hash = createHash("sha256");
+  for await (const chunk of body) hash.update(chunk as Uint8Array);
+
+  return hash.digest("hex");
 }

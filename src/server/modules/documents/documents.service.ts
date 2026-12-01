@@ -16,6 +16,7 @@ import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction } from "@/server/db/transaction";
 import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
 import {
+  computeObjectSha256,
   createDownloadUrl,
   createUploadUrl,
   headObject,
@@ -35,6 +36,7 @@ import {
   itemBelongsToUser,
   markDocumentFailed,
   markDocumentProcessing,
+  markHashVerified,
   markDocumentUploaded,
   roomBelongsToUser,
 } from "./documents.repository";
@@ -210,4 +212,50 @@ export async function getDocumentDownloadUrl(
     filename: document.originalFilename,
     inline,
   });
+}
+
+export async function verifyDocumentHash(
+  userId: string,
+  documentId: string,
+): Promise<{ verified: true }> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+
+  if (document.hashVerifiedAt) return { verified: true };
+
+  const actualSha256 = await computeObjectSha256(document.storageKey);
+
+  if (actualSha256 !== document.sha256) {
+    await markDocumentFailed(userId, documentId, "The file did not match its fingerprint.");
+    throw new IntegrityError("The file did not match its fingerprint.");
+  }
+
+  await withTransaction(async (tx) => {
+    const marked = await markHashVerified(userId, documentId, tx);
+    if (!marked) return;
+
+    await appendEvent(
+      {
+        userId,
+        type: EvidenceEventType.DOCUMENT_VERIFIED,
+        subjectType: EVIDENCE_SUBJECT.DOCUMENT,
+        subjectId: documentId,
+        payload: { documentId, sha256: actualSha256 },
+      },
+      tx,
+    );
+  });
+
+  return { verified: true };
+}
+
+export async function failDocumentProcessing(userId: string, documentId: string): Promise<void> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document || document.status === DocumentStatus.FAILED) return;
+
+  await markDocumentFailed(
+    userId,
+    documentId,
+    "We could not process this document. You can try again.",
+  );
 }
