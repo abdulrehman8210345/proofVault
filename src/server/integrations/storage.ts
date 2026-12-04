@@ -149,6 +149,29 @@ export async function computeObjectSha256(key: string): Promise<string> {
   return hash.digest("hex");
 }
 
+type PutObjectParams = {
+  key: string;
+  body: Buffer;
+  contentType: string;
+};
+
+export async function putObject({ key, body, contentType }: PutObjectParams): Promise<void> {
+  try {
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: env.STORAGE_BUCKET,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ContentLength: body.length,
+      }),
+    );
+  } catch (error) {
+    logger.error({ err: error, event: "storage.put_failed" }, "Storage put request failed");
+    throw new ProviderError();
+  }
+}
+
 export async function downloadObject(key: string): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of await getObjectStream(key)) chunks.push(Buffer.from(chunk as Uint8Array));

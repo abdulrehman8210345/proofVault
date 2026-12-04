@@ -15,16 +15,9 @@ import { consumeQuota } from "@/server/db/sql/consume-quota";
 import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction } from "@/server/db/transaction";
 import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
-import { classifyDocument } from "@/server/ai/extraction/classify-document";
-import { extractFields, isExtractableKind } from "@/server/ai/extraction/extract-fields";
-import type { AiRunSubject } from "@/server/ai/track-ai-run";
-import { assertContentMatchesDeclaredType } from "@/server/ai/extraction/detect-file-type";
-import { extractContent } from "@/server/ai/extraction/extract-text";
 import {
-  computeObjectSha256,
   createDownloadUrl,
   createUploadUrl,
-  downloadObject,
   headObject,
   type SignedUpload,
 } from "@/server/integrations/storage";
@@ -35,26 +28,17 @@ import { createLogger } from "@/server/logger";
 import { getDocumentLimit } from "@/server/modules/billing/billing.entitlements";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
 
+import { failDocument } from "./document-processing.service";
 import {
   caseBelongsToUser,
   createPendingDocuments,
   findDocumentForUser,
   itemBelongsToUser,
-  markDocumentFailed,
-  markDocumentProcessing,
-  markHashVerified,
   markDocumentUploaded,
   roomBelongsToUser,
-  saveClassification,
-  saveExtractedText,
-  saveExtraction,
 } from "./documents.repository";
 
 export type SignedDocumentUpload = SignedUpload & { documentId: string };
-
-function documentRunSubject(userId: string, documentId: string): AiRunSubject {
-  return { userId, subjectType: EVIDENCE_SUBJECT.DOCUMENT, subjectId: documentId };
-}
 
 function uniqueDefined(values: Array<string | undefined>): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))];
@@ -177,7 +161,7 @@ export async function completeUpload(
   if (!stored) throw new ConflictError("The file has not finished uploading.");
 
   if (stored.sizeBytes !== document.sizeBytes) {
-    await markDocumentFailed(userId, documentId, "The uploaded file size did not match.");
+    await failDocument(userId, documentId, "The uploaded file size did not match.");
     throw new IntegrityError("The uploaded file size did not match.");
   }
 
@@ -198,20 +182,6 @@ export async function requestProcessing(userId: string, documentId: string): Pro
   }
 }
 
-export async function beginDocumentProcessing(
-  userId: string,
-  documentId: string,
-): Promise<{ proceed: boolean }> {
-  const document = await findDocumentForUser(userId, documentId);
-  if (!document) throw new NotFoundError();
-
-  if (document.status === DocumentStatus.PROCESSING) return { proceed: true };
-  if (document.status !== DocumentStatus.UPLOADED) return { proceed: false };
-
-  const started = await markDocumentProcessing(userId, documentId);
-  return { proceed: started };
-}
-
 export async function getDocumentDownloadUrl(
   userId: string,
   documentId: string,
@@ -225,117 +195,4 @@ export async function getDocumentDownloadUrl(
     filename: document.originalFilename,
     inline,
   });
-}
-
-export async function verifyDocumentHash(
-  userId: string,
-  documentId: string,
-): Promise<{ verified: true }> {
-  const document = await findDocumentForUser(userId, documentId);
-  if (!document) throw new NotFoundError();
-
-  if (document.hashVerifiedAt) return { verified: true };
-
-  const actualSha256 = await computeObjectSha256(document.storageKey);
-
-  if (actualSha256 !== document.sha256) {
-    await markDocumentFailed(userId, documentId, "The file did not match its fingerprint.");
-    throw new IntegrityError("The file did not match its fingerprint.");
-  }
-
-  await withTransaction(async (tx) => {
-    const marked = await markHashVerified(userId, documentId, tx);
-    if (!marked) return;
-
-    await appendEvent(
-      {
-        userId,
-        type: EvidenceEventType.DOCUMENT_VERIFIED,
-        subjectType: EVIDENCE_SUBJECT.DOCUMENT,
-        subjectId: documentId,
-        payload: { documentId, sha256: actualSha256 },
-      },
-      tx,
-    );
-  });
-
-  return { verified: true };
-}
-
-export async function extractDocumentText(
-  userId: string,
-  documentId: string,
-): Promise<{ characterCount: number }> {
-  const document = await findDocumentForUser(userId, documentId);
-  if (!document) throw new NotFoundError();
-
-  if (document.extractedText !== null) return { characterCount: document.extractedText.length };
-  if (document.kind === DocumentKind.PHOTO) return { characterCount: 0 };
-
-  const bytes = await downloadObject(document.storageKey);
-  await assertContentMatchesDeclaredType(bytes, document.mimeType);
-
-  const { text, pageCount } = await extractContent(
-    bytes,
-    document.mimeType,
-    documentRunSubject(userId, documentId),
-  );
-  await saveExtractedText(userId, documentId, { extractedText: text, pageCount });
-
-  return { characterCount: text.length };
-}
-
-export async function classifyDocumentKind(
-  userId: string,
-  documentId: string,
-): Promise<{ kind: DocumentKind; classified: boolean }> {
-  const document = await findDocumentForUser(userId, documentId);
-  if (!document) throw new NotFoundError();
-
-  const alreadyClassified = document.classificationConfidence !== null;
-  const hasText = Boolean(document.extractedText?.trim());
-  if (document.kind !== DocumentKind.OTHER || alreadyClassified || !hasText) {
-    return { kind: document.kind, classified: false };
-  }
-
-  const classification = await classifyDocument(
-    document.extractedText ?? "",
-    documentRunSubject(userId, documentId),
-  );
-  await saveClassification(userId, documentId, classification);
-
-  return { kind: classification.kind, classified: true };
-}
-
-export async function extractDocumentFields(
-  userId: string,
-  documentId: string,
-): Promise<{ extracted: boolean }> {
-  const document = await findDocumentForUser(userId, documentId);
-  if (!document) throw new NotFoundError();
-
-  const hasText = Boolean(document.extractedText?.trim());
-  if (document.extraction !== null || !hasText || !isExtractableKind(document.kind)) {
-    return { extracted: false };
-  }
-
-  const { fields, promptVersion } = await extractFields(
-    document.kind,
-    document.extractedText ?? "",
-    documentRunSubject(userId, documentId),
-  );
-  await saveExtraction(userId, documentId, { kind: document.kind, promptVersion, fields });
-
-  return { extracted: true };
-}
-
-export async function failDocumentProcessing(userId: string, documentId: string): Promise<void> {
-  const document = await findDocumentForUser(userId, documentId);
-  if (!document || document.status === DocumentStatus.FAILED) return;
-
-  await markDocumentFailed(
-    userId,
-    documentId,
-    "We could not process this document. You can try again.",
-  );
 }

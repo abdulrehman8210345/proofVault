@@ -1,11 +1,11 @@
 import "server-only";
 
-import { simpleParser } from "mailparser";
 import { extractText } from "unpdf";
 
 import { ValidationError } from "@/server/errors";
 
-import type { AiRunSubject } from "../track-ai-run";
+import type { AiRunSubject } from "../ai-runs";
+import { PAGE_BREAK } from "../guardrails/sanitize-document-text";
 import { extractTextWithVision } from "./vision-ocr";
 
 const MIN_PDF_TEXT_CHARACTERS = 40;
@@ -19,28 +19,21 @@ async function extractPdfContent(
   bytes: Uint8Array,
   subject: AiRunSubject,
 ): Promise<ExtractedContent> {
-  const { text, totalPages } = await extractText(new Uint8Array(bytes), { mergePages: true });
-  const embeddedText = text.trim();
+  const { text: pages, totalPages } = await extractText(new Uint8Array(bytes));
+  const embeddedText = pages.map((page) => page.trim()).join(PAGE_BREAK);
 
-  if (embeddedText.length >= MIN_PDF_TEXT_CHARACTERS) {
+  if (embeddedText.replaceAll(PAGE_BREAK, "").length >= MIN_PDF_TEXT_CHARACTERS) {
     return { text: embeddedText, pageCount: totalPages };
   }
 
-  const scannedText = await extractTextWithVision(bytes, "application/pdf", subject);
+  const scannedText = await extractTextWithVision({
+    bytes,
+    mimeType: "application/pdf",
+    subject,
+    includeDescription: false,
+  });
+
   return { text: scannedText, pageCount: totalPages };
-}
-
-async function extractEmailContent(bytes: Uint8Array): Promise<ExtractedContent> {
-  const email = await simpleParser(Buffer.from(bytes));
-
-  const header = [
-    email.from?.text && `From: ${email.from.text}`,
-    email.to && !Array.isArray(email.to) && `To: ${email.to.text}`,
-    email.date && `Date: ${email.date.toISOString()}`,
-    email.subject && `Subject: ${email.subject}`,
-  ].filter(Boolean);
-
-  return { text: [...header, "", email.text ?? ""].join("\n").trim(), pageCount: null };
 }
 
 export async function extractContent(
@@ -54,9 +47,10 @@ export async function extractContent(
     case "image/jpeg":
     case "image/png":
     case "image/webp":
-      return { text: await extractTextWithVision(bytes, mimeType, subject), pageCount: null };
-    case "message/rfc822":
-      return extractEmailContent(bytes);
+      return {
+        text: await extractTextWithVision({ bytes, mimeType, subject, includeDescription: true }),
+        pageCount: null,
+      };
     default:
       throw new ValidationError("This file type is not supported.");
   }

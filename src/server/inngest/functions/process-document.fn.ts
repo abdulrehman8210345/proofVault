@@ -6,8 +6,9 @@ import {
   extractDocumentFields,
   extractDocumentText,
   failDocumentProcessing,
+  finalizeDocument,
   verifyDocumentHash,
-} from "@/server/modules/documents/documents.service";
+} from "@/server/modules/documents/document-processing.service";
 
 import { inngest } from "../client";
 import { documentUploaded, documentUploadedSchema } from "../events";
@@ -36,9 +37,18 @@ export const processDocument = inngest.createFunction(
       nonRetriableOnClientError(() => verifyDocumentHash(userId, documentId)),
     );
 
-    await step.run("extract-text", () =>
+    const { attachmentDocumentIds } = await step.run("extract-text", () =>
       nonRetriableOnClientError(() => extractDocumentText(userId, documentId)),
     );
+
+    if (attachmentDocumentIds.length > 0) {
+      await step.sendEvent(
+        "queue-attachments",
+        attachmentDocumentIds.map((attachmentId) =>
+          documentUploaded.create({ documentId: attachmentId, userId }),
+        ),
+      );
+    }
 
     await step.run("classify", () =>
       nonRetriableOnClientError(() => classifyDocumentKind(userId, documentId)),
@@ -48,6 +58,8 @@ export const processDocument = inngest.createFunction(
       nonRetriableOnClientError(() => extractDocumentFields(userId, documentId)),
     );
 
-    return { documentId, skipped: false };
+    const { status } = await step.run("finalize", () => finalizeDocument(userId, documentId));
+
+    return { documentId, skipped: false, status };
   },
 );

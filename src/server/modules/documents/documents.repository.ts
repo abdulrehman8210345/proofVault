@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { DocumentKind, DocumentStatus } from "@/generated/prisma/enums";
+import { DocumentKind, DocumentSource, DocumentStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
 import type { DbClient } from "@/server/db/transaction";
 
@@ -17,6 +17,34 @@ export async function createPendingDocuments(
       status: DocumentStatus.PENDING_UPLOAD,
     })),
   });
+}
+
+export type NewAttachmentDocument = Omit<Prisma.DocumentCreateManyInput, "status" | "source">;
+
+export async function createAttachmentDocuments(
+  documents: NewAttachmentDocument[],
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.document.createMany({
+    data: documents.map((document) => ({
+      ...document,
+      source: DocumentSource.EMAIL,
+      status: DocumentStatus.UPLOADED,
+    })),
+  });
+}
+
+export async function findAttachmentDocumentIds(
+  userId: string,
+  parentDocumentId: string,
+): Promise<string[]> {
+  const attachments = await prisma.document.findMany({
+    where: { userId, parentDocumentId, deletedAt: null },
+    select: { id: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  return attachments.map((attachment) => attachment.id);
 }
 
 export function findDocumentForUser(userId: string, documentId: string) {
@@ -93,11 +121,30 @@ export async function markDocumentFailed(
   userId: string,
   documentId: string,
   errorMessage: string,
-): Promise<void> {
-  await prisma.document.updateMany({
-    where: { id: documentId, userId },
+): Promise<boolean> {
+  const { count } = await prisma.document.updateMany({
+    where: {
+      id: documentId,
+      userId,
+      status: { notIn: [DocumentStatus.FAILED, DocumentStatus.DELETED] },
+    },
     data: { status: DocumentStatus.FAILED, errorMessage },
   });
+
+  return count === 1;
+}
+
+export async function markDocumentFinal(
+  userId: string,
+  documentId: string,
+  status: typeof DocumentStatus.READY | typeof DocumentStatus.NEEDS_REVIEW,
+): Promise<boolean> {
+  const { count } = await prisma.document.updateMany({
+    where: { id: documentId, userId, status: DocumentStatus.PROCESSING },
+    data: { status },
+  });
+
+  return count === 1;
 }
 
 export async function itemBelongsToUser(userId: string, itemId: string): Promise<boolean> {

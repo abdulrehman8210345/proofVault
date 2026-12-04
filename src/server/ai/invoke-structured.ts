@@ -1,19 +1,20 @@
 import "server-only";
 
-import type { BaseMessage } from "@langchain/core/messages";
+import { isAIMessage, type BaseMessage } from "@langchain/core/messages";
 import type { Runnable } from "@langchain/core/runnables";
-import type { z } from "zod";
+import { z } from "zod";
 
 import { env } from "@/env";
 import { AiProvider, type AiRunKind } from "@/generated/prisma/enums";
+import { AI_CALL_TIMEOUT_MS } from "@/lib/constants";
 import { createLogger } from "@/server/logger";
 
-import { getChatModel, getFastModel, getGroqChatModel, getGroqFastModel } from "./models";
-import { trackAiRun, usageFromMessage, type AiRunSubject } from "./track-ai-run";
+import { trackAiRun, usageFromMessage, type AiRunSubject } from "./ai-runs";
+import { getFastModel, getGroqFallbackModel, getReasoningModel } from "./models";
 
 const logger = createLogger({ module: "invoke-structured" });
 
-type ModelTier = "chat" | "fast";
+type ModelTier = "reasoning" | "fast";
 
 type StructuredRunnable = Runnable<BaseMessage[], { raw: BaseMessage; parsed: unknown }>;
 
@@ -33,31 +34,55 @@ type InvokeStructuredParams<TSchema extends z.ZodObject> = {
   subject: AiRunSubject;
 };
 
+function stripNulls(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripNulls);
+  if (value === null || typeof value !== "object") return value;
+
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, entry]) => entry !== null)
+      .map(([key, entry]) => [key, stripNulls(entry)]),
+  );
+}
+
+function readStructuredPayload(raw: BaseMessage, parsed: unknown): unknown {
+  if (parsed !== null && parsed !== undefined) return parsed;
+
+  if (isAIMessage(raw) && raw.tool_calls?.[0]) return raw.tool_calls[0].args;
+
+  try {
+    return JSON.parse(raw.text);
+  } catch {
+    return null;
+  }
+}
+
 function buildAttempts(
   tier: ModelTier,
   schema: z.ZodObject,
   schemaName: string,
 ): ProviderAttempt[] {
   const options = { name: schemaName, includeRaw: true } as const;
-  const isChat = tier === "chat";
+  const modelSchema = z.toJSONSchema(schema);
+  const isReasoning = tier === "reasoning";
 
   const attempts: ProviderAttempt[] = [
     {
       provider: AiProvider.GEMINI,
-      model: isChat ? env.GEMINI_CHAT_MODEL : env.GEMINI_FAST_MODEL,
-      runnable: (isChat ? getChatModel() : getFastModel()).withStructuredOutput(
-        schema,
+      model: isReasoning ? env.GEMINI_CHAT_MODEL : env.GEMINI_FAST_MODEL,
+      runnable: (isReasoning ? getReasoningModel() : getFastModel()).withStructuredOutput(
+        modelSchema,
         options,
       ) as StructuredRunnable,
     },
   ];
 
-  const groqModel = isChat ? getGroqChatModel() : getGroqFastModel();
+  const groqModel = getGroqFallbackModel();
   if (groqModel) {
     attempts.push({
       provider: AiProvider.GROQ,
-      model: isChat ? env.GROQ_CHAT_MODEL : env.GROQ_FAST_MODEL,
-      runnable: groqModel.withStructuredOutput(schema, options) as StructuredRunnable,
+      model: env.GROQ_MODEL,
+      runnable: groqModel.withStructuredOutput(modelSchema, options) as StructuredRunnable,
     });
   }
 
@@ -81,8 +106,14 @@ export async function invokeStructured<TSchema extends z.ZodObject>(
           promptVersion,
         },
         async () => {
-          const { raw, parsed } = await attempt.runnable.invoke(messages);
-          return { result: schema.parse(parsed) as z.output<TSchema>, usage: usageFromMessage(raw) };
+          const { raw, parsed } = await attempt.runnable.invoke(messages, {
+            timeout: AI_CALL_TIMEOUT_MS,
+          });
+
+          return {
+            result: schema.parse(stripNulls(readStructuredPayload(raw, parsed))) as z.output<TSchema>,
+            usage: usageFromMessage(raw),
+          };
         },
       );
     } catch (error) {
