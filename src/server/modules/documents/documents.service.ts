@@ -15,10 +15,13 @@ import { consumeQuota } from "@/server/db/sql/consume-quota";
 import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction } from "@/server/db/transaction";
 import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
+import { assertContentMatchesDeclaredType } from "@/server/ai/extraction/detect-file-type";
+import { extractContent } from "@/server/ai/extraction/extract-text";
 import {
   computeObjectSha256,
   createDownloadUrl,
   createUploadUrl,
+  downloadObject,
   headObject,
   type SignedUpload,
 } from "@/server/integrations/storage";
@@ -39,6 +42,7 @@ import {
   markHashVerified,
   markDocumentUploaded,
   roomBelongsToUser,
+  saveExtractedText,
 } from "./documents.repository";
 
 export type SignedDocumentUpload = SignedUpload & { documentId: string };
@@ -247,6 +251,25 @@ export async function verifyDocumentHash(
   });
 
   return { verified: true };
+}
+
+export async function extractDocumentText(
+  userId: string,
+  documentId: string,
+): Promise<{ characterCount: number }> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+
+  if (document.extractedText !== null) return { characterCount: document.extractedText.length };
+  if (document.kind === DocumentKind.PHOTO) return { characterCount: 0 };
+
+  const bytes = await downloadObject(document.storageKey);
+  await assertContentMatchesDeclaredType(bytes, document.mimeType);
+
+  const { text, pageCount } = await extractContent(bytes, document.mimeType);
+  await saveExtractedText(userId, documentId, { extractedText: text, pageCount });
+
+  return { characterCount: text.length };
 }
 
 export async function failDocumentProcessing(userId: string, documentId: string): Promise<void> {

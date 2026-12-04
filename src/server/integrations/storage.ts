@@ -122,7 +122,7 @@ export async function headObject(key: string): Promise<StoredObjectInfo | null> 
   }
 }
 
-export async function computeObjectSha256(key: string): Promise<string> {
+async function getObjectStream(key: string): Promise<Readable> {
   let body: unknown;
 
   try {
@@ -139,8 +139,19 @@ export async function computeObjectSha256(key: string): Promise<string> {
 
   if (!(body instanceof Readable)) throw new ProviderError();
 
+  return body;
+}
+
+export async function computeObjectSha256(key: string): Promise<string> {
   const hash = createHash("sha256");
-  for await (const chunk of body) hash.update(chunk as Uint8Array);
+  for await (const chunk of await getObjectStream(key)) hash.update(chunk as Uint8Array);
 
   return hash.digest("hex");
+}
+
+export async function downloadObject(key: string): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of await getObjectStream(key)) chunks.push(Buffer.from(chunk as Uint8Array));
+
+  return Buffer.concat(chunks);
 }

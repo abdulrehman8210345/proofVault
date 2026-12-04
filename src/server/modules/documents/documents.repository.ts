@@ -56,6 +56,17 @@ export async function markHashVerified(
   return count === 1;
 }
 
+export async function saveExtractedText(
+  userId: string,
+  documentId: string,
+  content: { extractedText: string; pageCount: number | null },
+): Promise<void> {
+  await prisma.document.updateMany({
+    where: { id: documentId, userId },
+    data: content,
+  });
+}
+
 export async function markDocumentFailed(
   userId: string,
   documentId: string,

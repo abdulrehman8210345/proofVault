@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   beginDocumentProcessing,
+  extractDocumentText,
   failDocumentProcessing,
   verifyDocumentHash,
 } from "@/server/modules/documents/documents.service";
@@ -31,6 +32,10 @@ export const processDocument = inngest.createFunction(
 
     await step.run("verify-hash", () =>
       nonRetriableOnClientError(() => verifyDocumentHash(userId, documentId)),
+    );
+
+    await step.run("extract-text", () =>
+      nonRetriableOnClientError(() => extractDocumentText(userId, documentId)),
     );
 
     return { documentId, skipped: false };
