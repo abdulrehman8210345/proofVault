@@ -15,6 +15,7 @@ import { consumeQuota } from "@/server/db/sql/consume-quota";
 import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction } from "@/server/db/transaction";
 import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
+import { classifyDocument } from "@/server/ai/extraction/classify-document";
 import { assertContentMatchesDeclaredType } from "@/server/ai/extraction/detect-file-type";
 import { extractContent } from "@/server/ai/extraction/extract-text";
 import {
@@ -42,6 +43,7 @@ import {
   markHashVerified,
   markDocumentUploaded,
   roomBelongsToUser,
+  saveClassification,
   saveExtractedText,
 } from "./documents.repository";
 
@@ -270,6 +272,25 @@ export async function extractDocumentText(
   await saveExtractedText(userId, documentId, { extractedText: text, pageCount });
 
   return { characterCount: text.length };
+}
+
+export async function classifyDocumentKind(
+  userId: string,
+  documentId: string,
+): Promise<{ kind: DocumentKind; classified: boolean }> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+
+  const alreadyClassified = document.classificationConfidence !== null;
+  const hasText = Boolean(document.extractedText?.trim());
+  if (document.kind !== DocumentKind.OTHER || alreadyClassified || !hasText) {
+    return { kind: document.kind, classified: false };
+  }
+
+  const classification = await classifyDocument(document.extractedText ?? "");
+  await saveClassification(userId, documentId, classification);
+
+  return { kind: classification.kind, classified: true };
 }
 
 export async function failDocumentProcessing(userId: string, documentId: string): Promise<void> {

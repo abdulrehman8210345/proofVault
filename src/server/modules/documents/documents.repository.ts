@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { DocumentStatus } from "@/generated/prisma/enums";
+import { DocumentKind, DocumentStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
 import type { DbClient } from "@/server/db/transaction";
 
@@ -64,6 +64,17 @@ export async function saveExtractedText(
   await prisma.document.updateMany({
     where: { id: documentId, userId },
     data: content,
+  });
+}
+
+export async function saveClassification(
+  userId: string,
+  documentId: string,
+  classification: { kind: DocumentKind; confidence: number },
+): Promise<void> {
+  await prisma.document.updateMany({
+    where: { id: documentId, userId },
+    data: { kind: classification.kind, classificationConfidence: classification.confidence },
   });
 }
 
