@@ -3,18 +3,17 @@ import "server-only";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
 
-import { env } from "@/env";
-import { AiProvider, AiRunKind, DocumentKind } from "@/generated/prisma/enums";
+import { AiRunKind, DocumentKind } from "@/generated/prisma/enums";
 import { ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
 
-import { getFastModel } from "../models";
+import { invokeStructured } from "../invoke-structured";
 import {
   buildClassifyUserPrompt,
   CLASSIFY_PROMPT_VERSION,
   CLASSIFY_SYSTEM_PROMPT,
 } from "../prompts/classify.prompt";
-import { trackAiRun, usageFromMessage, type AiRunSubject } from "../track-ai-run";
+import type { AiRunSubject } from "../track-ai-run";
 
 const MAX_CLASSIFICATION_CHARACTERS = 4000;
 
@@ -44,31 +43,21 @@ export async function classifyDocument(
   documentText: string,
   subject: AiRunSubject,
 ): Promise<DocumentClassification> {
-  const model = getFastModel().withStructuredOutput(classificationSchema, {
-    name: "document_classification",
-    includeRaw: true,
-  });
-
   try {
-    const parsed = await trackAiRun(
-      {
-        ...subject,
-        kind: AiRunKind.CLASSIFY,
-        provider: AiProvider.GEMINI,
-        model: env.GEMINI_FAST_MODEL,
-        promptVersion: CLASSIFY_PROMPT_VERSION,
-      },
-      async () => {
-        const { raw, parsed } = await model.invoke([
-          new SystemMessage(CLASSIFY_SYSTEM_PROMPT),
-          new HumanMessage(
-            buildClassifyUserPrompt(documentText.slice(0, MAX_CLASSIFICATION_CHARACTERS)),
-          ),
-        ]);
-
-        return { result: classificationSchema.parse(parsed), usage: usageFromMessage(raw) };
-      },
-    );
+    const parsed = await invokeStructured({
+      tier: "fast",
+      schema: classificationSchema,
+      schemaName: "document_classification",
+      messages: [
+        new SystemMessage(CLASSIFY_SYSTEM_PROMPT),
+        new HumanMessage(
+          buildClassifyUserPrompt(documentText.slice(0, MAX_CLASSIFICATION_CHARACTERS)),
+        ),
+      ],
+      kind: AiRunKind.CLASSIFY,
+      promptVersion: CLASSIFY_PROMPT_VERSION,
+      subject,
+    });
 
     return { kind: parsed.kind, confidence: Math.min(1, Math.max(0, parsed.confidence)) };
   } catch (error) {

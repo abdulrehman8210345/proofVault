@@ -2,19 +2,18 @@ import "server-only";
 
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 
-import { env } from "@/env";
-import { AiProvider, AiRunKind, type DocumentKind } from "@/generated/prisma/enums";
+import { AiRunKind, type DocumentKind } from "@/generated/prisma/enums";
 import { ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
 
-import { getChatModel } from "../models";
+import { invokeStructured } from "../invoke-structured";
 import {
   buildExtractSystemPrompt,
   buildExtractUserPrompt,
   EXTRACT_PROMPT_VERSION,
 } from "../prompts/extract.prompt";
 import { EXTRACTION_DEFINITIONS } from "../schemas/extraction.schemas";
-import { trackAiRun, usageFromMessage, type AiRunSubject } from "../track-ai-run";
+import type { AiRunSubject } from "../track-ai-run";
 
 const MAX_EXTRACTION_CHARACTERS = 30000;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,34 +50,19 @@ export async function extractFields(
   const definition = EXTRACTION_DEFINITIONS[kind];
   if (!definition) throw new ProviderError("No extraction is defined for this document kind.");
 
-  const model = getChatModel().withStructuredOutput(definition.schema, {
-    name: "document_fields",
-    includeRaw: true,
-  });
-
   try {
-    const fields = await trackAiRun(
-      {
-        ...subject,
-        kind: AiRunKind.EXTRACT,
-        provider: AiProvider.GEMINI,
-        model: env.GEMINI_CHAT_MODEL,
-        promptVersion: EXTRACT_PROMPT_VERSION,
-      },
-      async () => {
-        const { raw, parsed } = await model.invoke([
-          new SystemMessage(buildExtractSystemPrompt(definition.hint)),
-          new HumanMessage(
-            buildExtractUserPrompt(documentText.slice(0, MAX_EXTRACTION_CHARACTERS)),
-          ),
-        ]);
-
-        return {
-          result: definition.schema.parse(parsed) as Record<string, FieldValue>,
-          usage: usageFromMessage(raw),
-        };
-      },
-    );
+    const fields = (await invokeStructured({
+      tier: "chat",
+      schema: definition.schema,
+      schemaName: "document_fields",
+      messages: [
+        new SystemMessage(buildExtractSystemPrompt(definition.hint)),
+        new HumanMessage(buildExtractUserPrompt(documentText.slice(0, MAX_EXTRACTION_CHARACTERS))),
+      ],
+      kind: AiRunKind.EXTRACT,
+      promptVersion: EXTRACT_PROMPT_VERSION,
+      subject,
+    })) as Record<string, FieldValue>;
 
     for (const dateField of definition.dateFields) {
       if (fields[dateField] !== null && !isRealIsoDate(fields[dateField])) fields[dateField] = null;

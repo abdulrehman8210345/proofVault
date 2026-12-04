@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
+import { ChatGroq } from "@langchain/groq";
 
 import { env } from "@/env";
 
@@ -28,6 +29,25 @@ export function getFastModel(options: ChatModelOptions = {}) {
 
 export function getVisionModel(options: ChatModelOptions = {}) {
   return createChatModel(env.GEMINI_VISION_MODEL, options);
+}
+
+function createGroqModel(apiKey: string, model: string, options: ChatModelOptions) {
+  return new ChatGroq({
+    apiKey,
+    model,
+    temperature: options.temperature ?? 0,
+    maxTokens: options.maxOutputTokens,
+  });
+}
+
+export function getGroqChatModel(options: ChatModelOptions = {}) {
+  if (!env.GROQ_API_KEY) return null;
+  return createGroqModel(env.GROQ_API_KEY, env.GROQ_CHAT_MODEL, options);
+}
+
+export function getGroqFastModel(options: ChatModelOptions = {}) {
+  if (!env.GROQ_API_KEY) return null;
+  return createGroqModel(env.GROQ_API_KEY, env.GROQ_FAST_MODEL, options);
 }
 
 export function getEmbeddings() {
