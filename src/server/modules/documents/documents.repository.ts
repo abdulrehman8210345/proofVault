@@ -78,6 +78,17 @@ export async function saveClassification(
   });
 }
 
+export async function saveExtraction(
+  userId: string,
+  documentId: string,
+  extraction: Prisma.InputJsonValue,
+): Promise<void> {
+  await prisma.document.updateMany({
+    where: { id: documentId, userId },
+    data: { extraction },
+  });
+}
+
 export async function markDocumentFailed(
   userId: string,
   documentId: string,

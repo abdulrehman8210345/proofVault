@@ -3,12 +3,18 @@ import "server-only";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
 
-import { DocumentKind } from "@/generated/prisma/enums";
+import { env } from "@/env";
+import { AiProvider, AiRunKind, DocumentKind } from "@/generated/prisma/enums";
 import { ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
 
 import { getFastModel } from "../models";
-import { buildClassifyUserPrompt, CLASSIFY_SYSTEM_PROMPT } from "../prompts/classify.prompt";
+import {
+  buildClassifyUserPrompt,
+  CLASSIFY_PROMPT_VERSION,
+  CLASSIFY_SYSTEM_PROMPT,
+} from "../prompts/classify.prompt";
+import { trackAiRun, usageFromMessage, type AiRunSubject } from "../track-ai-run";
 
 const MAX_CLASSIFICATION_CHARACTERS = 4000;
 
@@ -34,18 +40,36 @@ export type DocumentClassification = {
   confidence: number;
 };
 
-export async function classifyDocument(documentText: string): Promise<DocumentClassification> {
+export async function classifyDocument(
+  documentText: string,
+  subject: AiRunSubject,
+): Promise<DocumentClassification> {
   const model = getFastModel().withStructuredOutput(classificationSchema, {
     name: "document_classification",
+    includeRaw: true,
   });
 
   try {
-    const result = await model.invoke([
-      new SystemMessage(CLASSIFY_SYSTEM_PROMPT),
-      new HumanMessage(buildClassifyUserPrompt(documentText.slice(0, MAX_CLASSIFICATION_CHARACTERS))),
-    ]);
+    const parsed = await trackAiRun(
+      {
+        ...subject,
+        kind: AiRunKind.CLASSIFY,
+        provider: AiProvider.GEMINI,
+        model: env.GEMINI_FAST_MODEL,
+        promptVersion: CLASSIFY_PROMPT_VERSION,
+      },
+      async () => {
+        const { raw, parsed } = await model.invoke([
+          new SystemMessage(CLASSIFY_SYSTEM_PROMPT),
+          new HumanMessage(
+            buildClassifyUserPrompt(documentText.slice(0, MAX_CLASSIFICATION_CHARACTERS)),
+          ),
+        ]);
 
-    const parsed = classificationSchema.parse(result);
+        return { result: classificationSchema.parse(parsed), usage: usageFromMessage(raw) };
+      },
+    );
+
     return { kind: parsed.kind, confidence: Math.min(1, Math.max(0, parsed.confidence)) };
   } catch (error) {
     logger.error({ err: error, event: "ai.classification_failed" }, "Classification failed");

@@ -3,6 +3,7 @@ import "server-only";
 import {
   beginDocumentProcessing,
   classifyDocumentKind,
+  extractDocumentFields,
   extractDocumentText,
   failDocumentProcessing,
   verifyDocumentHash,
@@ -41,6 +42,10 @@ export const processDocument = inngest.createFunction(
 
     await step.run("classify", () =>
       nonRetriableOnClientError(() => classifyDocumentKind(userId, documentId)),
+    );
+
+    await step.run("extract-fields", () =>
+      nonRetriableOnClientError(() => extractDocumentFields(userId, documentId)),
     );
 
     return { documentId, skipped: false };

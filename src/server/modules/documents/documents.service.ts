@@ -16,6 +16,8 @@ import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction } from "@/server/db/transaction";
 import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
 import { classifyDocument } from "@/server/ai/extraction/classify-document";
+import { extractFields, isExtractableKind } from "@/server/ai/extraction/extract-fields";
+import type { AiRunSubject } from "@/server/ai/track-ai-run";
 import { assertContentMatchesDeclaredType } from "@/server/ai/extraction/detect-file-type";
 import { extractContent } from "@/server/ai/extraction/extract-text";
 import {
@@ -45,9 +47,14 @@ import {
   roomBelongsToUser,
   saveClassification,
   saveExtractedText,
+  saveExtraction,
 } from "./documents.repository";
 
 export type SignedDocumentUpload = SignedUpload & { documentId: string };
+
+function documentRunSubject(userId: string, documentId: string): AiRunSubject {
+  return { userId, subjectType: EVIDENCE_SUBJECT.DOCUMENT, subjectId: documentId };
+}
 
 function uniqueDefined(values: Array<string | undefined>): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))];
@@ -268,7 +275,11 @@ export async function extractDocumentText(
   const bytes = await downloadObject(document.storageKey);
   await assertContentMatchesDeclaredType(bytes, document.mimeType);
 
-  const { text, pageCount } = await extractContent(bytes, document.mimeType);
+  const { text, pageCount } = await extractContent(
+    bytes,
+    document.mimeType,
+    documentRunSubject(userId, documentId),
+  );
   await saveExtractedText(userId, documentId, { extractedText: text, pageCount });
 
   return { characterCount: text.length };
@@ -287,10 +298,35 @@ export async function classifyDocumentKind(
     return { kind: document.kind, classified: false };
   }
 
-  const classification = await classifyDocument(document.extractedText ?? "");
+  const classification = await classifyDocument(
+    document.extractedText ?? "",
+    documentRunSubject(userId, documentId),
+  );
   await saveClassification(userId, documentId, classification);
 
   return { kind: classification.kind, classified: true };
+}
+
+export async function extractDocumentFields(
+  userId: string,
+  documentId: string,
+): Promise<{ extracted: boolean }> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+
+  const hasText = Boolean(document.extractedText?.trim());
+  if (document.extraction !== null || !hasText || !isExtractableKind(document.kind)) {
+    return { extracted: false };
+  }
+
+  const { fields, promptVersion } = await extractFields(
+    document.kind,
+    document.extractedText ?? "",
+    documentRunSubject(userId, documentId),
+  );
+  await saveExtraction(userId, documentId, { kind: document.kind, promptVersion, fields });
+
+  return { extracted: true };
 }
 
 export async function failDocumentProcessing(userId: string, documentId: string): Promise<void> {

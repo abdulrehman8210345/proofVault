@@ -5,6 +5,7 @@ import { extractText } from "unpdf";
 
 import { ValidationError } from "@/server/errors";
 
+import type { AiRunSubject } from "../track-ai-run";
 import { extractTextWithVision } from "./vision-ocr";
 
 const MIN_PDF_TEXT_CHARACTERS = 40;
@@ -14,7 +15,10 @@ export type ExtractedContent = {
   pageCount: number | null;
 };
 
-async function extractPdfContent(bytes: Uint8Array): Promise<ExtractedContent> {
+async function extractPdfContent(
+  bytes: Uint8Array,
+  subject: AiRunSubject,
+): Promise<ExtractedContent> {
   const { text, totalPages } = await extractText(new Uint8Array(bytes), { mergePages: true });
   const embeddedText = text.trim();
 
@@ -22,7 +26,7 @@ async function extractPdfContent(bytes: Uint8Array): Promise<ExtractedContent> {
     return { text: embeddedText, pageCount: totalPages };
   }
 
-  const scannedText = await extractTextWithVision(bytes, "application/pdf");
+  const scannedText = await extractTextWithVision(bytes, "application/pdf", subject);
   return { text: scannedText, pageCount: totalPages };
 }
 
@@ -42,14 +46,15 @@ async function extractEmailContent(bytes: Uint8Array): Promise<ExtractedContent>
 export async function extractContent(
   bytes: Uint8Array,
   mimeType: string,
+  subject: AiRunSubject,
 ): Promise<ExtractedContent> {
   switch (mimeType) {
     case "application/pdf":
-      return extractPdfContent(bytes);
+      return extractPdfContent(bytes, subject);
     case "image/jpeg":
     case "image/png":
     case "image/webp":
-      return { text: await extractTextWithVision(bytes, mimeType), pageCount: null };
+      return { text: await extractTextWithVision(bytes, mimeType, subject), pageCount: null };
     case "message/rfc822":
       return extractEmailContent(bytes);
     default:
