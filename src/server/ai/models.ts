@@ -34,16 +34,24 @@ export function getVisionModel(options: ChatModelOptions = {}) {
   return createGeminiModel(env.GEMINI_VISION_MODEL, options);
 }
 
-export function getGroqFallbackModel(options: ChatModelOptions = {}) {
+function createGroqModel(model: string, options: ChatModelOptions) {
   if (!env.GROQ_API_KEY) return null;
 
   return new ChatGroq({
     apiKey: env.GROQ_API_KEY,
-    model: env.GROQ_MODEL,
+    model,
     temperature: options.temperature ?? 0,
     maxTokens: options.maxOutputTokens,
     maxRetries: PROVIDER_MAX_RETRIES,
   });
+}
+
+export function getGroqFallbackModel(options: ChatModelOptions = {}) {
+  return createGroqModel(env.GROQ_MODEL, options);
+}
+
+export function getGroqVisionFallbackModel(options: ChatModelOptions = {}) {
+  return createGroqModel(env.GROQ_VISION_MODEL, options);
 }
 
 export function getEmbeddings() {
