@@ -4,6 +4,10 @@ import type { Document } from "@/generated/prisma/client";
 import { DocumentKind, DocumentStatus } from "@/generated/prisma/enums";
 import { REVIEW_CONFIDENCE_THRESHOLD } from "@/lib/constants";
 import { isExtractableKind } from "@/server/ai/chains/extract-fields.chain";
+import {
+  ITEM_SOURCE_KINDS,
+  readReceiptExtraction,
+} from "@/server/modules/items/items.extraction";
 
 type ReviewableDocument = Pick<
   Document,
@@ -18,6 +22,12 @@ function readExtractionConfidence(extraction: ReviewableDocument["extraction"]):
   }
 
   return typeof extraction.confidence === "number" ? extraction.confidence : null;
+}
+
+function isMissingPurchaseDate(document: ReviewableDocument): boolean {
+  if (!ITEM_SOURCE_KINDS.includes(document.kind)) return false;
+
+  return readReceiptExtraction(document.extraction)?.fields.purchaseDate == null;
 }
 
 export function decideFinalStatus(document: ReviewableDocument): FinalStatus {
@@ -35,6 +45,8 @@ export function decideFinalStatus(document: ReviewableDocument): FinalStatus {
       return DocumentStatus.NEEDS_REVIEW;
     }
   }
+
+  if (isMissingPurchaseDate(document)) return DocumentStatus.NEEDS_REVIEW;
 
   return DocumentStatus.READY;
 }

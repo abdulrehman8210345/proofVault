@@ -9,6 +9,7 @@ import {
   finalizeDocument,
   verifyDocumentHash,
 } from "@/server/modules/documents/document-processing.service";
+import { createItemsFromDocument } from "@/server/modules/items/items.service";
 
 import { inngest } from "../client";
 import { documentUploaded, documentUploadedSchema } from "../events";
@@ -56,6 +57,10 @@ export const processDocument = inngest.createFunction(
 
     await step.run("extract-fields", () =>
       nonRetriableOnClientError(() => extractDocumentFields(userId, documentId)),
+    );
+
+    await step.run("upsert-item", () =>
+      nonRetriableOnClientError(() => createItemsFromDocument(userId, documentId)),
     );
 
     const { status } = await step.run("finalize", () => finalizeDocument(userId, documentId));

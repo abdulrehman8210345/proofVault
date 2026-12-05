@@ -84,6 +84,18 @@ export async function markHashVerified(
   return count === 1;
 }
 
+export async function attachDocumentToItem(
+  userId: string,
+  documentId: string,
+  itemId: string,
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.document.updateMany({
+    where: { id: documentId, userId },
+    data: { itemId },
+  });
+}
+
 export async function saveExtractedText(
   userId: string,
   documentId: string,

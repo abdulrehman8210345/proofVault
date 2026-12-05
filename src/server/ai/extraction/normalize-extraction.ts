@@ -1,13 +1,12 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
+import { parseCalendarDate } from "@/lib/deadlines";
 import { parseAmountToMinorUnits } from "@/lib/money";
 
 import type { LeaseExtraction } from "../schemas/lease-extraction.schema";
 import type { ReceiptExtraction } from "../schemas/receipt-extraction.schema";
 import type { WarrantyExtraction } from "../schemas/warranty-extraction.schema";
-
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export type NormalizedExtraction = {
   fields: Prisma.InputJsonObject;
@@ -19,12 +18,7 @@ function clampConfidence(value: number): number {
 }
 
 function toValidIsoDate(value: string | undefined): string | null {
-  if (value === undefined || !ISO_DATE_PATTERN.test(value)) return null;
-
-  const date = new Date(`${value}T00:00:00Z`);
-  const isRealDate = !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-
-  return isRealDate ? value : null;
+  return parseCalendarDate(value) ? (value ?? null) : null;
 }
 
 function hasUnreadableValue(original: string | undefined, parsed: unknown): boolean {

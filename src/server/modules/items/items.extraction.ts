@@ -1,0 +1,73 @@
+import { z } from "zod";
+
+import { DocumentKind } from "@/generated/prisma/enums";
+
+export const ITEM_SOURCE_KINDS: readonly DocumentKind[] = [
+  DocumentKind.RECEIPT,
+  DocumentKind.INVOICE,
+];
+
+const storedReceiptExtractionSchema = z.object({
+  confidence: z.number(),
+  fields: z.object({
+    merchant: z.string().nullable(),
+    purchaseDate: z.string().nullable(),
+    currency: z.string().nullable(),
+    totalAmountMinor: z.number().nullable(),
+    lineItems: z.array(
+      z.object({
+        name: z.string(),
+        brand: z.string().nullable(),
+        model: z.string().nullable(),
+        serialNumber: z.string().nullable(),
+        unitPriceMinor: z.number().nullable(),
+      }),
+    ),
+    returnWindowDays: z.number().nullable(),
+    warrantyMonths: z.number().nullable(),
+    fieldConfidence: z.record(z.string(), z.number()).nullable().optional(),
+  }),
+});
+
+export type StoredReceiptExtraction = z.infer<typeof storedReceiptExtractionSchema>;
+
+export type ItemDraft = {
+  name: string;
+  brand: string | null;
+  model: string | null;
+  serialNumber: string | null;
+  priceMinor: number | null;
+};
+
+export function readReceiptExtraction(extraction: unknown): StoredReceiptExtraction | null {
+  const parsed = storedReceiptExtractionSchema.safeParse(extraction);
+  return parsed.success ? parsed.data : null;
+}
+
+export function buildItemDrafts(fields: StoredReceiptExtraction["fields"]): ItemDraft[] {
+  const { lineItems, merchant, totalAmountMinor } = fields;
+
+  if (lineItems.length === 0) {
+    return merchant
+      ? [
+          {
+            name: `Purchase from ${merchant}`,
+            brand: null,
+            model: null,
+            serialNumber: null,
+            priceMinor: totalAmountMinor,
+          },
+        ]
+      : [];
+  }
+
+  const soleItemPrice = lineItems.length === 1 ? totalAmountMinor : null;
+
+  return lineItems.map((lineItem) => ({
+    name: lineItem.name,
+    brand: lineItem.brand,
+    model: lineItem.model,
+    serialNumber: lineItem.serialNumber,
+    priceMinor: lineItem.unitPriceMinor ?? soleItemPrice,
+  }));
+}
