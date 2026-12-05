@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   beginDocumentProcessing,
+  chunkAndEmbedDocument,
   classifyDocumentKind,
   extractDocumentFields,
   extractDocumentText,
@@ -61,6 +62,10 @@ export const processDocument = inngest.createFunction(
 
     await step.run("upsert-item", () =>
       nonRetriableOnClientError(() => createItemsFromDocument(userId, documentId)),
+    );
+
+    await step.run("chunk-and-embed", () =>
+      nonRetriableOnClientError(() => chunkAndEmbedDocument(userId, documentId)),
     );
 
     const { status } = await step.run("finalize", () => finalizeDocument(userId, documentId));

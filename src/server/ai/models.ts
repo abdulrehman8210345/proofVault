@@ -4,6 +4,7 @@ import { ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings } from "@langchain
 import { ChatGroq } from "@langchain/groq";
 
 import { env } from "@/env";
+import { EMBEDDING_DIMENSIONS } from "@/lib/constants";
 
 const PROVIDER_MAX_RETRIES = 1;
 
@@ -58,6 +59,8 @@ export function getEmbeddings() {
   return new GoogleGenerativeAIEmbeddings({
     apiKey: env.GOOGLE_API_KEY,
     model: env.GEMINI_EMBEDDING_MODEL,
-    outputDimensionality: env.EMBEDDING_DIMENSIONS,
+    outputDimensionality: EMBEDDING_DIMENSIONS,
+    stripNewLines: false,
+    maxRetries: PROVIDER_MAX_RETRIES,
   });
 }

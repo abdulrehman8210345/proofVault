@@ -3,6 +3,8 @@ import "server-only";
 import type { AiRunSubject } from "@/server/ai/ai-runs";
 import { classifyDocument } from "@/server/ai/chains/classify-document.chain";
 import { extractFields, isExtractableKind } from "@/server/ai/chains/extract-fields.chain";
+import { chunkDocument } from "@/server/ai/chunking/chunk-document";
+import { embedDocumentTexts, getEmbeddingMetadata } from "@/server/ai/embeddings";
 import { assertContentMatchesDeclaredType } from "@/server/ai/extraction/detect-file-type";
 import { extractContent } from "@/server/ai/extraction/extract-text";
 import {
@@ -13,6 +15,7 @@ import {
   UsageMetric,
 } from "@/generated/prisma/enums";
 import { LIFETIME_PERIOD_KEY } from "@/lib/constants";
+import { insertChunks } from "@/server/db/sql/insert-chunks";
 import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction } from "@/server/db/transaction";
 import { IntegrityError, NotFoundError } from "@/server/errors";
@@ -192,6 +195,41 @@ export async function extractDocumentFields(
   });
 
   return { extracted: true };
+}
+
+export async function chunkAndEmbedDocument(
+  userId: string,
+  documentId: string,
+): Promise<{ chunkCount: number }> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+
+  const text = document.extractedText;
+  if (document.kind === DocumentKind.PHOTO || !text?.trim()) return { chunkCount: 0 };
+
+  const chunks = await chunkDocument({
+    kind: document.kind,
+    filename: document.originalFilename,
+    pageCount: document.pageCount,
+    extractedText: text,
+    extraction: document.extraction,
+  });
+  const vectors = await embedDocumentTexts(
+    chunks.map((chunk) => chunk.content),
+    documentRunSubject(userId, documentId),
+  );
+  const metadata = getEmbeddingMetadata();
+
+  await insertChunks({
+    userId,
+    documentId,
+    itemId: document.itemId,
+    caseId: document.caseId,
+    kind: document.kind,
+    chunks: chunks.map((chunk, index) => ({ ...chunk, embedding: vectors[index], metadata })),
+  });
+
+  return { chunkCount: chunks.length };
 }
 
 export async function finalizeDocument(
