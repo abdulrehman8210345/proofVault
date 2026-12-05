@@ -11,3 +11,11 @@ export const documentUploadedSchema = z.object({
 export const documentUploaded = eventType("document/uploaded", {
   schema: documentUploadedSchema,
 });
+
+export const reminderDueSchema = z.object({
+  reminderId: z.string().min(1),
+});
+
+export const reminderDue = eventType("reminder/due", {
+  schema: reminderDueSchema,
+});

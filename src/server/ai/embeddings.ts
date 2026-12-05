@@ -39,27 +39,36 @@ function withTimeout<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
+function assertValidVectors(vectors: number[][], expectedCount: number): void {
+  if (vectors.length !== expectedCount) {
+    throw new Error(`Expected ${expectedCount} embeddings but received ${vectors.length}`);
+  }
+
+  const badVector = vectors.find((vector) => vector.length !== EMBEDDING_DIMENSIONS);
+  if (badVector) {
+    throw new Error(`Embedding has ${badVector.length} dimensions, expected ${EMBEDDING_DIMENSIONS}`);
+  }
+}
+
 async function embedTracked(
   texts: string[],
   subject: AiRunSubject,
   embed: (inputs: string[]) => Promise<number[][]>,
 ): Promise<number[][]> {
   try {
-    const vectors = await trackAiRun(
+    return await trackAiRun(
       {
         ...subject,
         kind: AiRunKind.EMBED,
         provider: AiProvider.GEMINI,
         model: env.GEMINI_EMBEDDING_MODEL,
       },
-      async () => ({ result: await withTimeout(embed(texts)) }),
+      async () => {
+        const vectors = await withTimeout(embed(texts));
+        assertValidVectors(vectors, texts.length);
+        return { result: vectors };
+      },
     );
-
-    if (vectors.length !== texts.length) {
-      throw new Error(`Expected ${texts.length} embeddings but received ${vectors.length}`);
-    }
-
-    return vectors;
   } catch (error) {
     logger.error({ err: error, event: "ai.embedding_failed" }, "Embedding request failed");
     throw new ProviderError();

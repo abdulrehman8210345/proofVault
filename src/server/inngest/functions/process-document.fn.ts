@@ -11,6 +11,7 @@ import {
   verifyDocumentHash,
 } from "@/server/modules/documents/document-processing.service";
 import { createItemsFromDocument } from "@/server/modules/items/items.service";
+import { scheduleRemindersForItems } from "@/server/modules/reminders/reminders.service";
 
 import { inngest } from "../client";
 import { documentUploaded, documentUploadedSchema } from "../events";
@@ -60,13 +61,15 @@ export const processDocument = inngest.createFunction(
       nonRetriableOnClientError(() => extractDocumentFields(userId, documentId)),
     );
 
-    await step.run("upsert-item", () =>
+    const { itemIds } = await step.run("upsert-item", () =>
       nonRetriableOnClientError(() => createItemsFromDocument(userId, documentId)),
     );
 
     await step.run("chunk-and-embed", () =>
       nonRetriableOnClientError(() => chunkAndEmbedDocument(userId, documentId)),
     );
+
+    await step.run("schedule-reminders", () => scheduleRemindersForItems(userId, itemIds));
 
     const { status } = await step.run("finalize", () => finalizeDocument(userId, documentId));
 

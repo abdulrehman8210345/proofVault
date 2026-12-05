@@ -41,12 +41,12 @@ export function usageFromMessage(message: BaseMessage): TokenUsage | undefined {
   };
 }
 
-async function recordAiRun(
+export async function recordAiRun(
   descriptor: AiRunDescriptor,
   outcome: { status: AiRunStatus; latencyMs: number; usage?: TokenUsage; errorCode?: string },
-): Promise<void> {
+): Promise<string | null> {
   try {
-    await createAiRun({
+    return await createAiRun({
       userId: descriptor.userId,
       kind: descriptor.kind,
       provider: descriptor.provider,
@@ -62,6 +62,7 @@ async function recordAiRun(
     });
   } catch (error) {
     logger.warn({ err: error, event: "ai_run.record_failed" }, "Could not record AI run");
+    return null;
   }
 }
 

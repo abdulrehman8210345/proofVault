@@ -17,6 +17,7 @@ import {
   findDocumentForUser,
 } from "@/server/modules/documents/documents.repository";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
+import { cancelForItem, scheduleForItem } from "@/server/modules/reminders/reminders.service";
 
 import { isSameProduct } from "./item-matching";
 import {
@@ -253,6 +254,8 @@ export function updateItem(userId: string, input: UpdateItemInput) {
       tx,
     );
 
+    await scheduleForItem(updated, tx);
+
     if (changedFields.length > 0) {
       await appendEvent(
         {
@@ -303,6 +306,7 @@ export function archiveItem(userId: string, itemId: string) {
     if (item.status === ItemStatus.ARCHIVED) return item;
 
     const archived = await updateItemFields(userId, itemId, { status: ItemStatus.ARCHIVED }, tx);
+    await cancelForItem(userId, itemId, tx);
 
     await appendEvent(
       {

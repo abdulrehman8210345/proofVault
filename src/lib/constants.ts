@@ -18,6 +18,8 @@ export const PROTECTED_PATH_PREFIXES = [
 
 export const LIFETIME_PERIOD_KEY = "lifetime";
 
+export const REMINDER_OFFSETS_DAYS = [30, 7, 1] as const;
+
 export const REVIEW_CONFIDENCE_THRESHOLD = 0.7;
 
 export const AI_CALL_TIMEOUT_MS = 40_000;

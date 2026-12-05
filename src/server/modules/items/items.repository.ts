@@ -29,6 +29,10 @@ export async function findItemIdsByPrimaryDocument(
   return items.map((item) => item.id);
 }
 
+export function findItemsForUser(userId: string, itemIds: string[], db: DbClient = prisma) {
+  return db.item.findMany({ where: { userId, id: { in: itemIds } } });
+}
+
 type MatchCriteria = {
   userId: string;
   merchant: string;

@@ -15,28 +15,26 @@ type ErrorBody = {
   };
 };
 
-function errorResponse(error: unknown): NextResponse<ErrorBody> {
+export function toErrorPayload(error: unknown): { status: number; error: ErrorBody["error"] } {
   if (error instanceof AppError) {
-    return NextResponse.json(
-      { error: { code: error.code, message: error.userMessage } },
-      { status: error.httpStatus },
-    );
+    return {
+      status: error.httpStatus,
+      error: { code: error.code, message: error.userMessage },
+    };
   }
 
   if (error instanceof ZodError) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "The submitted data is invalid.",
-          issues: error.issues.map((issue) => ({
-            path: issue.path.join("."),
-            message: issue.message,
-          })),
-        },
+    return {
+      status: 400,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "The submitted data is invalid.",
+        issues: error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
       },
-      { status: 400 },
-    );
+    };
   }
 
   const correlationId = createCorrelationId();
@@ -45,16 +43,19 @@ function errorResponse(error: unknown): NextResponse<ErrorBody> {
     "Unhandled route error",
   );
 
-  return NextResponse.json(
-    {
-      error: {
-        code: "INTERNAL",
-        message: "Something went wrong. Please try again.",
-        correlationId,
-      },
+  return {
+    status: 500,
+    error: {
+      code: "INTERNAL",
+      message: "Something went wrong. Please try again.",
+      correlationId,
     },
-    { status: 500 },
-  );
+  };
+}
+
+function errorResponse(error: unknown): NextResponse<ErrorBody> {
+  const { status, error: body } = toErrorPayload(error);
+  return NextResponse.json({ error: body }, { status });
 }
 
 export function route<Args extends unknown[]>(handler: (...args: Args) => Promise<Response>) {

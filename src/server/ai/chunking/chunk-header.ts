@@ -1,6 +1,6 @@
 import { DocumentKind } from "@/generated/prisma/enums";
 
-const KIND_LABELS: Record<DocumentKind, string> = {
+export const KIND_LABELS: Record<DocumentKind, string> = {
   [DocumentKind.RECEIPT]: "Receipt",
   [DocumentKind.INVOICE]: "Invoice",
   [DocumentKind.WARRANTY_CARD]: "Warranty card",
