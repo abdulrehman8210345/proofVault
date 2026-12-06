@@ -2,9 +2,15 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { ClaimStatus } from "@/generated/prisma/enums";
-import type { StartClaimInput, SubmitClarificationInput } from "@/lib/validators/claim.schema";
-import { ConflictError, NotFoundError, ProviderError } from "@/server/errors";
+import { ClaimStatus, RevisionAuthor } from "@/generated/prisma/enums";
+import type {
+  DecideClaimInput,
+  EditDraftInput,
+  StartClaimInput,
+  SubmitClarificationInput,
+} from "@/lib/validators/claim.schema";
+import { withTransaction } from "@/server/db/transaction";
+import { ConflictError, NotFoundError, ProviderError, ValidationError } from "@/server/errors";
 import { inngest } from "@/server/inngest/client";
 import { claimDecision, claimRequested } from "@/server/inngest/events";
 import { createLogger } from "@/server/logger";
@@ -14,10 +20,14 @@ import {
 } from "@/server/modules/documents/documents.repository";
 
 import {
+  appendRevision,
   createClaim,
   findClaimForUser,
+  listRevisions,
   markClaimFailed,
   moveClaimStatus,
+  saveDraftBody,
+  saveRecipientEmail,
 } from "./claims.repository";
 
 const START_FAILURE_REASON = "The claim could not be queued.";
@@ -77,5 +87,106 @@ export async function submitClarification(
     );
     await moveClaimStatus(userId, claimId, ClaimStatus.DRAFTING, ClaimStatus.NEEDS_INPUT);
     throw new ProviderError("We couldn't send your answer. Please try again.");
+  }
+}
+
+export async function getClaim(userId: string, claimId: string) {
+  const claim = await findClaimForUser(userId, claimId);
+  if (!claim) throw new NotFoundError();
+
+  return claim;
+}
+
+export async function listClaimRevisions(userId: string, claimId: string) {
+  await getClaim(userId, claimId);
+  return listRevisions(userId, claimId);
+}
+
+export async function decideClaim(
+  userId: string,
+  { claimId, decision, recipientEmail }: DecideClaimInput,
+): Promise<{ status: ClaimStatus }> {
+  const claim = await getClaim(userId, claimId);
+
+  const alreadyDecided: ClaimStatus[] =
+    decision === "approve"
+      ? [ClaimStatus.APPROVED, ClaimStatus.SENT]
+      : [ClaimStatus.REJECTED];
+  if (alreadyDecided.includes(claim.status) || claim.status === ClaimStatus.DRAFTING) {
+    return { status: claim.status };
+  }
+  if (claim.status !== ClaimStatus.AWAITING_APPROVAL) {
+    throw new ConflictError("This claim is not waiting for your decision.");
+  }
+
+  if (decision === "approve") {
+    const recipient = recipientEmail ?? claim.recipientEmail;
+    if (!recipient) {
+      throw new ValidationError("Add the recipient's email address to send this claim.");
+    }
+    if (recipient !== claim.recipientEmail) await saveRecipientEmail(userId, claimId, recipient);
+  }
+
+  const moved = await moveClaimStatus(
+    userId,
+    claimId,
+    ClaimStatus.AWAITING_APPROVAL,
+    ClaimStatus.DRAFTING,
+  );
+  if (!moved) return { status: ClaimStatus.DRAFTING };
+
+  try {
+    await inngest.send(
+      claimDecision.create(
+        { claimId, userId, decision },
+        { id: `claim-decision-${claimId}-${randomUUID()}` },
+      ),
+    );
+  } catch (error) {
+    createLogger({ module: "claims", userId }).error(
+      { err: error, event: "claims.decision_not_queued", claimId },
+      "Could not queue the claim decision",
+    );
+    await moveClaimStatus(userId, claimId, ClaimStatus.DRAFTING, ClaimStatus.AWAITING_APPROVAL);
+    throw new ProviderError("We couldn't record your decision. Please try again.");
+  }
+
+  return { status: ClaimStatus.DRAFTING };
+}
+
+export async function editDraft(userId: string, { claimId, body }: EditDraftInput): Promise<void> {
+  const claim = await getClaim(userId, claimId);
+  if (claim.status !== ClaimStatus.AWAITING_APPROVAL) {
+    throw new ConflictError("This letter can't be edited right now.");
+  }
+
+  await withTransaction(async (tx) => {
+    const moved = await moveClaimStatus(
+      userId,
+      claimId,
+      ClaimStatus.AWAITING_APPROVAL,
+      ClaimStatus.DRAFTING,
+      tx,
+    );
+    if (!moved) throw new ConflictError("This letter can't be edited right now.");
+
+    await saveDraftBody(userId, claimId, body, tx);
+    await appendRevision(claimId, claim.draftSubject ?? "", body, RevisionAuthor.USER, tx);
+  });
+
+  try {
+    await inngest.send(
+      claimDecision.create(
+        { claimId, userId, decision: "edit", editedBody: body },
+        { id: `claim-edit-${claimId}-${randomUUID()}` },
+      ),
+    );
+  } catch (error) {
+    createLogger({ module: "claims", userId }).error(
+      { err: error, event: "claims.edit_not_queued", claimId },
+      "Could not queue the edited letter",
+    );
+    await moveClaimStatus(userId, claimId, ClaimStatus.DRAFTING, ClaimStatus.AWAITING_APPROVAL);
+    throw new ProviderError("We couldn't save your edit. Please try again.");
   }
 }

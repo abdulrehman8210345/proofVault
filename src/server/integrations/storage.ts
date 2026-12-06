@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -177,4 +178,13 @@ export async function downloadObject(key: string): Promise<Buffer> {
   for await (const chunk of await getObjectStream(key)) chunks.push(Buffer.from(chunk as Uint8Array));
 
   return Buffer.concat(chunks);
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  try {
+    await s3.send(new DeleteObjectCommand({ Bucket: env.STORAGE_BUCKET, Key: key }));
+  } catch (error) {
+    logger.error({ err: error, event: "storage.delete_failed" }, "Storage delete request failed");
+    throw new ProviderError();
+  }
 }

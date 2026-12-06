@@ -36,6 +36,8 @@ type ClaimProgress = {
   eligibilityFacts: Prisma.InputJsonValue;
   draftSubject?: string;
   draftBody?: string;
+  finalBody?: string;
+  approvedAt?: Date;
 };
 
 
@@ -68,10 +70,11 @@ export async function moveClaimStatus(
   return count === 1;
 }
 
-export async function appendAiRevision(
+export async function appendRevision(
   claimId: string,
   subject: string,
   body: string,
+  author: RevisionAuthor,
   db: DbClient = prisma,
 ): Promise<void> {
   const latest = await db.claimRevision.findFirst({
@@ -81,6 +84,66 @@ export async function appendAiRevision(
   if (latest && latest.subject === subject && latest.body === body) return;
 
   await db.claimRevision.create({
-    data: { claimId, version: (latest?.version ?? 0) + 1, subject, body, author: RevisionAuthor.AI },
+    data: { claimId, version: (latest?.version ?? 0) + 1, subject, body, author },
+  });
+}
+
+export function listRevisions(userId: string, claimId: string, db: DbClient = prisma) {
+  return db.claimRevision.findMany({
+    where: { claimId, claim: { userId } },
+    orderBy: { version: "asc" },
+  });
+}
+
+export async function saveDraftBody(
+  userId: string,
+  claimId: string,
+  draftBody: string,
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.claim.updateMany({ where: { id: claimId, userId }, data: { draftBody } });
+}
+
+export async function saveRecipientEmail(
+  userId: string,
+  claimId: string,
+  recipientEmail: string,
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.claim.updateMany({ where: { id: claimId, userId }, data: { recipientEmail } });
+}
+
+export async function saveLetterDocument(
+  userId: string,
+  claimId: string,
+  letterDocumentId: string,
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.claim.updateMany({ where: { id: claimId, userId }, data: { letterDocumentId } });
+}
+
+export async function markClaimSent(
+  userId: string,
+  claimId: string,
+  resendMessageId: string | null,
+  db: DbClient = prisma,
+): Promise<boolean> {
+  const { count } = await db.claim.updateMany({
+    where: { id: claimId, userId, status: ClaimStatus.APPROVED },
+    data: { status: ClaimStatus.SENT, sentAt: new Date(), resendMessageId, failureReason: null },
+  });
+
+  return count === 1;
+}
+
+export async function setClaimFailureReason(
+  userId: string,
+  claimId: string,
+  failureReason: string,
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.claim.updateMany({
+    where: { id: claimId, userId, status: ClaimStatus.APPROVED },
+    data: { failureReason },
   });
 }

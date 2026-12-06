@@ -4,24 +4,26 @@ import { awaitAllCallbacks } from "@langchain/core/callbacks/promises";
 import { Command } from "@langchain/langgraph";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { ClaimStatus, Eligibility } from "@/generated/prisma/enums";
-import type { ClarificationRequest } from "@/server/ai/graphs/claim/nodes/ask-user";
+import { ClaimStatus, Eligibility, EvidenceEventType, RevisionAuthor } from "@/generated/prisma/enums";
 import { getClaimGraph, type ClaimGraph } from "@/server/ai/graphs/claim/claim.graph";
 import type {
+  ApprovalDecision,
   ClaimStateType,
   EligibilityResult,
 } from "@/server/ai/graphs/claim/claim.state";
+import { withTransaction } from "@/server/db/transaction";
 import { NotFoundError } from "@/server/errors";
+import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
+import { sha256Hex } from "@/server/modules/evidence/evidence.hashing";
 
-import {
-  appendAiRevision,
-  findClaimForUser,
-  saveClaimProgress,
-} from "./claims.repository";
+import { appendRevision, findClaimForUser, saveClaimProgress } from "./claims.repository";
 
 const GRAPH_RECURSION_LIMIT = 40;
 
-export type WorkflowCommand = { kind: "start" } | { kind: "resume"; answer: string };
+export type WorkflowCommand =
+  | { kind: "start" }
+  | { kind: "answer"; answer: string }
+  | { kind: "decide"; decision: ApprovalDecision; editedBody?: string };
 
 export type ClaimWorkflowOutcome = {
   skipped: boolean;
@@ -31,11 +33,15 @@ export type ClaimWorkflowOutcome = {
 
 type GraphSnapshot = Awaited<ReturnType<ClaimGraph["getState"]>>;
 
+type PendingPause =
+  | { kind: "clarification"; question: string }
+  | { kind: "approval" };
+
 type SnapshotView = {
   state: ClaimStateType;
   hasStarted: boolean;
   isFinished: boolean;
-  pendingQuestion: string | null;
+  pending: PendingPause | null;
 };
 
 function formatReasoning({ reasons, missingInformation }: EligibilityResult): string {
@@ -51,22 +57,36 @@ function formatReasoning({ reasons, missingInformation }: EligibilityResult): st
   return lines.join("\n");
 }
 
+function pendingFrom(snapshot: GraphSnapshot): PendingPause | null {
+  const payload = snapshot.tasks.flatMap((task) => task.interrupts)[0]?.value as
+    | Record<string, unknown>
+    | undefined;
+  if (!payload) return null;
+
+  if (typeof payload.question === "string") {
+    return { kind: "clarification", question: payload.question };
+  }
+  if (typeof payload.body === "string") return { kind: "approval" };
+  return null;
+}
+
 function viewOf(snapshot: GraphSnapshot): SnapshotView {
   const hasStarted = Object.keys(snapshot.values).length > 0;
-  const interrupts = snapshot.tasks.flatMap((task) => task.interrupts);
-  const request = interrupts[0]?.value as ClarificationRequest | undefined;
 
   return {
     state: snapshot.values as ClaimStateType,
     hasStarted,
     isFinished: hasStarted && snapshot.next.length === 0,
-    pendingQuestion: request?.question ?? null,
+    pending: pendingFrom(snapshot),
   };
 }
 
-function statusFor(view: SnapshotView): ClaimStatus {
-  if (view.pendingQuestion) return ClaimStatus.NEEDS_INPUT;
-  if (view.state.explanation) return ClaimStatus.NOT_ELIGIBLE;
+function statusFor({ state, pending }: SnapshotView): ClaimStatus {
+  if (pending?.kind === "clarification") return ClaimStatus.NEEDS_INPUT;
+  if (pending?.kind === "approval") return ClaimStatus.AWAITING_APPROVAL;
+  if (state.explanation) return ClaimStatus.NOT_ELIGIBLE;
+  if (state.decision === "reject") return ClaimStatus.REJECTED;
+  if (state.decision === "approve" && state.finalBody) return ClaimStatus.APPROVED;
   return ClaimStatus.DRAFTING;
 }
 
@@ -75,8 +95,8 @@ async function persistOutcome(
   claimId: string,
   view: SnapshotView,
 ): Promise<ClaimWorkflowOutcome> {
-  const { state, pendingQuestion } = view;
-  const { eligibility } = state;
+  const { state, pending } = view;
+  const { eligibility, draft } = state;
   if (!eligibility) throw new Error("The claim graph stopped without an eligibility verdict");
 
   const status = statusFor(view);
@@ -84,20 +104,69 @@ async function persistOutcome(
     facts: state.facts,
     assessment: eligibility,
     clarifications: state.clarifications,
-    pendingQuestion,
+    pendingQuestion: pending?.kind === "clarification" ? pending.question : null,
     explanation: state.explanation,
     critique: state.critique,
+    draftNotes: draft
+      ? { isLowConfidence: draft.isLowConfidence, isUserEdited: draft.isUserEdited }
+      : null,
   };
 
-  await saveClaimProgress(userId, claimId, {
-    status,
-    eligibility: eligibility.verdict,
-    eligibilityReasoning: formatReasoning(eligibility),
-    eligibilityFacts: details as unknown as Prisma.InputJsonValue,
-    ...(state.draft ? { draftSubject: state.draft.subject, draftBody: state.draft.body } : {}),
-  });
+  await withTransaction(async (tx) => {
+    const saved = await saveClaimProgress(
+      userId,
+      claimId,
+      {
+        status,
+        eligibility: eligibility.verdict,
+        eligibilityReasoning: formatReasoning(eligibility),
+        eligibilityFacts: details as unknown as Prisma.InputJsonValue,
+        ...(draft ? { draftSubject: draft.subject, draftBody: draft.body } : {}),
+        ...(status === ClaimStatus.APPROVED && state.finalBody
+          ? { finalBody: state.finalBody, approvedAt: new Date() }
+          : {}),
+      },
+      tx,
+    );
+    if (!saved) return;
 
-  if (state.draft) await appendAiRevision(claimId, state.draft.subject, state.draft.body);
+    if (draft && !draft.isUserEdited) {
+      await appendRevision(claimId, draft.subject, draft.body, RevisionAuthor.AI, tx);
+    }
+
+    const bodyHash = draft ? sha256Hex(draft.body) : null;
+
+    if (status === ClaimStatus.AWAITING_APPROVAL && draft) {
+      await appendEvent(
+        {
+          userId,
+          type: EvidenceEventType.CLAIM_DRAFTED,
+          subjectType: EVIDENCE_SUBJECT.CLAIM,
+          subjectId: claimId,
+          payload: {
+            claimId,
+            bodySha256: bodyHash,
+            isLowConfidence: draft.isLowConfidence,
+            isUserEdited: draft.isUserEdited,
+          },
+        },
+        tx,
+      );
+    }
+
+    if (status === ClaimStatus.APPROVED && state.finalBody) {
+      await appendEvent(
+        {
+          userId,
+          type: EvidenceEventType.CLAIM_APPROVED,
+          subjectType: EVIDENCE_SUBJECT.CLAIM,
+          subjectId: claimId,
+          payload: { claimId, bodySha256: sha256Hex(state.finalBody) },
+        },
+        tx,
+      );
+    }
+  });
 
   return { skipped: false, status, eligibility: eligibility.verdict };
 }
@@ -122,9 +191,12 @@ export async function runClaimWorkflow(
   const claim = await findClaimForUser(userId, claimId);
   if (!claim) throw new NotFoundError();
 
-  if (claim.status !== ClaimStatus.DRAFTING) {
-    return { skipped: true, status: claim.status, eligibility: claim.eligibility };
-  }
+  const skipped: ClaimWorkflowOutcome = {
+    skipped: true,
+    status: claim.status,
+    eligibility: claim.eligibility,
+  };
+  if (claim.status !== ClaimStatus.DRAFTING) return skipped;
 
   const graph = await getClaimGraph();
   const config = {
@@ -136,15 +208,18 @@ export async function runClaimWorkflow(
   };
 
   const before = viewOf(await graph.getState(config));
-  const isWaitingForUser = before.pendingQuestion !== null;
 
-  if (command.kind === "resume" && !isWaitingForUser) {
-    return { skipped: true, status: claim.status, eligibility: claim.eligibility };
-  }
-
-  if (command.kind === "resume") {
+  if (command.kind === "answer") {
+    if (before.pending?.kind !== "clarification") return skipped;
     await invokeGraph(graph, config, new Command({ resume: command.answer }));
-  } else if (!isWaitingForUser && !before.isFinished) {
+  } else if (command.kind === "decide") {
+    if (before.pending?.kind !== "approval") return skipped;
+    await invokeGraph(
+      graph,
+      config,
+      new Command({ resume: { decision: command.decision, editedBody: command.editedBody } }),
+    );
+  } else if (!before.pending && !before.isFinished) {
     await invokeGraph(
       graph,
       config,

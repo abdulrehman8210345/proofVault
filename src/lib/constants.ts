@@ -21,6 +21,8 @@ export const LIFETIME_PERIOD_KEY = "lifetime";
 export const MAX_CLARIFICATIONS = 2;
 export const MAX_REDRAFTS = 2;
 export const MAX_CLARIFICATION_ANSWER_CHARACTERS = 1000;
+export const MAX_LETTER_BODY_CHARACTERS = 6000;
+export const MAX_CLAIM_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 export const REMINDER_OFFSETS_DAYS = [30, 7, 1] as const;
 

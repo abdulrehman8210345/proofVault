@@ -10,3 +10,7 @@ export async function findUserDisplayName(
   const user = await db.user.findUnique({ where: { id: userId }, select: { name: true } });
   return user?.name?.trim() || null;
 }
+
+export function findUserContact(userId: string, db: DbClient = prisma) {
+  return db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
+}

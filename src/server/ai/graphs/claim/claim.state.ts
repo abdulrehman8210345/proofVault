@@ -57,7 +57,10 @@ export type LetterDraft = {
   subject: string;
   body: string;
   isLowConfidence: boolean;
+  isUserEdited: boolean;
 };
+
+export type ApprovalDecision = "approve" | "reject" | "edit";
 
 export type LetterCritique = LetterCritiqueOutput;
 
@@ -134,6 +137,8 @@ export const ClaimState = Annotation.Root({
   draft: lastValue<LetterDraft | null>(() => null),
   critique: lastValue<LetterCritique | null>(() => null),
   redraftCount: lastValue<number>(() => 0),
+  decision: lastValue<ApprovalDecision | null>(() => null),
+  finalBody: lastValue<string | null>(() => null),
 });
 
 export type ClaimStateType = typeof ClaimState.State;

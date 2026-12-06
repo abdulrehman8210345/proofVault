@@ -46,6 +46,7 @@ export async function draftLetter(state: ClaimStateType): Promise<ClaimStateUpda
         subject: letter.subject.trim(),
         body: letter.body.trim(),
         isLowConfidence: eligibility.verdict === Eligibility.UNCERTAIN,
+        isUserEdited: false,
       },
       redraftCount: reviewerNotes.length > 0 ? state.redraftCount + 1 : state.redraftCount,
     };

@@ -6,7 +6,8 @@ import { MAX_CLARIFICATIONS, MAX_REDRAFTS } from "@/lib/constants";
 import type { ClaimStateType } from "./claim.state";
 
 export type AfterEligibility = "draft-letter" | "ask-user" | "explain-ineligible";
-export type AfterCritique = "draft-letter" | typeof END;
+export type AfterCritique = "draft-letter" | "human-approval";
+export type AfterApproval = "finalize" | "critique-letter" | typeof END;
 
 export function routeAfterEligibility(state: ClaimStateType): AfterEligibility {
   const verdict = state.eligibility?.verdict;
@@ -19,6 +20,16 @@ export function routeAfterEligibility(state: ClaimStateType): AfterEligibility {
 }
 
 export function routeAfterCritique(state: ClaimStateType): AfterCritique {
-  const shouldRedraft = state.critique?.verdict === "FAIL" && state.redraftCount < MAX_REDRAFTS;
-  return shouldRedraft ? "draft-letter" : END;
+  const canRedraft =
+    state.critique?.verdict === "FAIL" &&
+    state.redraftCount < MAX_REDRAFTS &&
+    !state.draft?.isUserEdited;
+
+  return canRedraft ? "draft-letter" : "human-approval";
+}
+
+export function routeAfterApproval(state: ClaimStateType): AfterApproval {
+  if (state.decision === "approve") return "finalize";
+  if (state.decision === "edit") return "critique-letter";
+  return END;
 }

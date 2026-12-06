@@ -69,8 +69,12 @@ export function listDocumentsForScope(
       ],
     },
     orderBy: { createdAt: "asc" },
-    select: { id: true, kind: true, originalFilename: true },
+    select: { id: true, kind: true, originalFilename: true, sizeBytes: true, storageKey: true },
   });
+}
+
+export function createSystemDocument(data: Prisma.DocumentUncheckedCreateInput, db: DbClient = prisma) {
+  return db.document.create({ data });
 }
 
 export async function markDocumentUploaded(userId: string, documentId: string): Promise<boolean> {
