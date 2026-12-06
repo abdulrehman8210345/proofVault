@@ -53,6 +53,26 @@ export function findDocumentForUser(userId: string, documentId: string) {
   });
 }
 
+export function listDocumentsForScope(
+  userId: string,
+  scope: { itemId?: string | null; caseId?: string | null },
+  db: DbClient = prisma,
+) {
+  return db.document.findMany({
+    where: {
+      userId,
+      deletedAt: null,
+      status: { in: [DocumentStatus.READY, DocumentStatus.NEEDS_REVIEW] },
+      OR: [
+        ...(scope.itemId ? [{ itemId: scope.itemId }] : []),
+        ...(scope.caseId ? [{ caseId: scope.caseId }] : []),
+      ],
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, kind: true, originalFilename: true },
+  });
+}
+
 export async function markDocumentUploaded(userId: string, documentId: string): Promise<boolean> {
   const { count } = await prisma.document.updateMany({
     where: { id: documentId, userId, status: DocumentStatus.PENDING_UPLOAD },

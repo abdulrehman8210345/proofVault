@@ -8,6 +8,7 @@ import {
   parseCalendarDate,
   shiftCalendarDays,
   startOfTodayUtc,
+  toCalendarString,
 } from "@/lib/deadlines";
 import { listItemsSchema, type ListItemsInput, type UpdateItemInput } from "@/lib/validators/item.schema";
 import { withTransaction, type DbClient } from "@/server/db/transaction";
@@ -184,10 +185,6 @@ type FieldSnapshot = {
   warrantyMonths: number | null;
   returnWindowDays: number | null;
 };
-
-function toCalendarString(date: Date | null): string | null {
-  return date ? date.toISOString().slice(0, 10) : null;
-}
 
 function snapshotOf(item: NonNullable<Awaited<ReturnType<typeof findItemForUser>>>): FieldSnapshot {
   return {

@@ -14,6 +14,8 @@ import { getFastModel, getGroqFallbackModel, getReasoningModel } from "./models"
 
 const logger = createLogger({ module: "invoke-structured" });
 
+const GROQ_ATTEMPTS = 2;
+
 type ModelTier = "reasoning" | "fast";
 
 type StructuredRunnable = Runnable<BaseMessage[], { raw: BaseMessage; parsed: unknown }>;
@@ -79,11 +81,11 @@ function buildAttempts(
 
   const groqModel = getGroqFallbackModel();
   if (groqModel) {
-    attempts.push({
-      provider: AiProvider.GROQ,
-      model: env.GROQ_MODEL,
-      runnable: groqModel.withStructuredOutput(modelSchema, options) as StructuredRunnable,
-    });
+    const groqRunnable = groqModel.withStructuredOutput(modelSchema, options) as StructuredRunnable;
+
+    for (let attempt = 0; attempt < GROQ_ATTEMPTS; attempt += 1) {
+      attempts.push({ provider: AiProvider.GROQ, model: env.GROQ_MODEL, runnable: groqRunnable });
+    }
   }
 
   return attempts;

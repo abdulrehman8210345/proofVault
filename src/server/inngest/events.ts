@@ -19,3 +19,12 @@ export const reminderDueSchema = z.object({
 export const reminderDue = eventType("reminder/due", {
   schema: reminderDueSchema,
 });
+
+export const claimRequestedSchema = z.object({
+  claimId: z.string().min(1),
+  userId: z.string().min(1),
+});
+
+export const claimRequested = eventType("claim/requested", {
+  schema: claimRequestedSchema,
+});

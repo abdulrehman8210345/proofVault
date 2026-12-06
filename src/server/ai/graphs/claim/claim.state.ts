@@ -1,0 +1,114 @@
+import { Annotation } from "@langchain/langgraph";
+
+import type { ClaimType, DocumentKind, Eligibility, ItemStatus } from "@/generated/prisma/enums";
+import type { IssueAnalysis } from "@/server/ai/schemas/issue-analysis.schema";
+
+export type ClaimItemContext = {
+  id: string;
+  name: string;
+  brand: string | null;
+  model: string | null;
+  serialNumber: string | null;
+  merchant: string | null;
+  status: ItemStatus;
+  purchaseDate: string | null;
+  priceMinor: number | null;
+  currency: string;
+  warrantyMonths: number | null;
+  warrantyEndsAt: string | null;
+  returnWindowDays: number | null;
+  returnDeadline: string | null;
+};
+
+export type ClaimCaseContext = {
+  id: string;
+  title: string;
+  propertyAddress: string | null;
+  leaseStart: string | null;
+  leaseEnd: string | null;
+  depositAmountMinor: number | null;
+  currency: string;
+};
+
+export type ClaimDocumentContext = {
+  id: string;
+  kind: DocumentKind;
+  filename: string;
+};
+
+export type RetrievedTerm = {
+  marker: string;
+  chunkId: string;
+  documentId: string;
+  kind: DocumentKind;
+  pageNumber: number | null;
+  content: string;
+};
+
+export type EligibilityReasonSource = {
+  marker: string;
+  chunkId: string;
+  documentId: string;
+  pageNumber: number | null;
+};
+
+export type EligibilityReason = {
+  statement: string;
+  sources: EligibilityReasonSource[];
+};
+
+export type EligibilityResult = {
+  verdict: Eligibility;
+  reasons: EligibilityReason[];
+  missingInformation: string[];
+  suggestedQuestion: string | null;
+};
+
+export type ClaimContext = {
+  item: ClaimItemContext | null;
+  case: ClaimCaseContext | null;
+  documents: ClaimDocumentContext[];
+};
+
+export type DeadlineStatus = "ACTIVE" | "EXPIRED" | "UNKNOWN";
+
+export type DeadlineFacts = {
+  endsOn: string | null;
+  status: DeadlineStatus;
+  daysRemaining: number | null;
+};
+
+export type ClaimFacts = {
+  today: string;
+  item: {
+    daysSincePurchase: number | null;
+    warranty: DeadlineFacts;
+    returnWindow: DeadlineFacts;
+  } | null;
+  lease: {
+    leaseStart: string | null;
+    leaseEnd: string | null;
+    daysSinceLeaseEnd: number | null;
+    depositAmountMinor: number | null;
+    currency: string;
+  } | null;
+};
+
+function lastValue<T>(defaultValue: () => T) {
+  return Annotation<T>({ reducer: (_current, update) => update, default: defaultValue });
+}
+
+export const ClaimState = Annotation.Root({
+  claimId: Annotation<string>(),
+  userId: Annotation<string>(),
+  claimType: Annotation<ClaimType>(),
+  issueDescription: Annotation<string>(),
+  context: lastValue<ClaimContext | null>(() => null),
+  facts: lastValue<ClaimFacts | null>(() => null),
+  issueAnalysis: lastValue<IssueAnalysis | null>(() => null),
+  retrievedTerms: lastValue<RetrievedTerm[]>(() => []),
+  eligibility: lastValue<EligibilityResult | null>(() => null),
+});
+
+export type ClaimStateType = typeof ClaimState.State;
+export type ClaimStateUpdate = typeof ClaimState.Update;

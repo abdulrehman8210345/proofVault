@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+import { ClaimType } from "@/generated/prisma/enums";
+
+export const MIN_ISSUE_DESCRIPTION_CHARACTERS = 10;
+export const MAX_ISSUE_DESCRIPTION_CHARACTERS = 2000;
+
+export const startClaimSchema = z
+  .object({
+    type: z.enum(ClaimType),
+    itemId: z.string().min(1).optional(),
+    caseId: z.string().min(1).optional(),
+    issueDescription: z
+      .string()
+      .trim()
+      .min(MIN_ISSUE_DESCRIPTION_CHARACTERS)
+      .max(MAX_ISSUE_DESCRIPTION_CHARACTERS),
+    recipientEmail: z.email().optional(),
+  })
+  .superRefine((claim, context) => {
+    const isDepositDispute = claim.type === ClaimType.DEPOSIT_DISPUTE;
+
+    if (isDepositDispute && !claim.caseId) {
+      context.addIssue({ code: "custom", path: ["caseId"], message: "A deposit dispute needs a case." });
+    }
+    if (!isDepositDispute && !claim.itemId) {
+      context.addIssue({ code: "custom", path: ["itemId"], message: "This claim type needs an item." });
+    }
+  });
+
+export type StartClaimInput = z.infer<typeof startClaimSchema>;

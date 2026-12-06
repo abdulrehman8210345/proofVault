@@ -20,6 +20,16 @@ export function startOfTodayUtc(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
+const MILLISECONDS_PER_DAY = 86_400_000;
+
+export function toCalendarString(date: Date | null): string | null {
+  return date ? date.toISOString().slice(0, 10) : null;
+}
+
+export function daysBetween(from: Date, to: Date): number {
+  return Math.round((to.getTime() - from.getTime()) / MILLISECONDS_PER_DAY);
+}
+
 export function shiftCalendarDays(date: Date, days: number): Date {
   return new Date(addDays(new UTCDate(date), days).getTime());
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 import { env } from "@/env";
 import { ItemStatus, ReminderStatus, ReminderType } from "@/generated/prisma/enums";
-import { startOfTodayUtc } from "@/lib/deadlines";
+import { daysBetween, startOfTodayUtc } from "@/lib/deadlines";
 import { prisma } from "@/server/db/client";
 import { withTransaction, type DbClient } from "@/server/db/transaction";
 import { NotFoundError } from "@/server/errors";
@@ -24,7 +24,6 @@ import { planReminders, type SchedulableItem } from "./reminders.schedule";
 
 const DEFAULT_UPCOMING_LIMIT = 50;
 const MAX_DUE_REMINDERS_PER_RUN = 1000;
-const MILLISECONDS_PER_DAY = 86_400_000;
 
 export type SkipReason = "not-pending" | "notifications-off" | "no-longer-relevant";
 
@@ -154,7 +153,7 @@ export async function prepareReminderEmail(reminderId: string): Promise<PrepareR
       kind: deadline.kind,
       itemName: item.name,
       deadline: formatCalendarDate(deadline.date),
-      daysLeft: Math.round((deadline.date.getTime() - today.getTime()) / MILLISECONDS_PER_DAY),
+      daysLeft: daysBetween(today, deadline.date),
       itemUrl: `${env.APP_URL}/vault/${item.id}`,
       settingsUrl: `${env.APP_URL}/settings`,
     },
