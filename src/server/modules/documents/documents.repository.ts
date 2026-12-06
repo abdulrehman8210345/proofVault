@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { DocumentKind, DocumentSource, DocumentStatus } from "@/generated/prisma/enums";
+import { DocumentKind, DocumentSource, DocumentStatus, type MovePhase } from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
 import type { DbClient } from "@/server/db/transaction";
 
@@ -77,6 +77,30 @@ export function createSystemDocument(data: Prisma.DocumentUncheckedCreateInput, 
   return db.document.create({ data });
 }
 
+export async function assignDocumentToRoom(
+  userId: string,
+  documentId: string,
+  assignment: { caseId: string; roomId: string; movePhase: MovePhase },
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.document.updateMany({ where: { id: documentId, userId }, data: assignment });
+}
+
+export function updateDocumentLinks(
+  userId: string,
+  documentId: string,
+  links: {
+    kind: DocumentKind;
+    itemId: string | null;
+    caseId: string | null;
+    roomId: string | null;
+    movePhase: MovePhase | null;
+  },
+  db: DbClient = prisma,
+) {
+  return db.document.update({ where: { id: documentId, userId }, data: links });
+}
+
 export async function markDocumentUploaded(userId: string, documentId: string): Promise<boolean> {
   const { count } = await prisma.document.updateMany({
     where: { id: documentId, userId, status: DocumentStatus.PENDING_UPLOAD },
@@ -128,6 +152,21 @@ export async function saveExtractedText(
   await prisma.document.updateMany({
     where: { id: documentId, userId },
     data: content,
+  });
+}
+
+export async function savePhotoProcessing(
+  userId: string,
+  documentId: string,
+  result: { capturedAt: Date | null; thumbnailKey: string; description: string },
+): Promise<void> {
+  await prisma.document.updateMany({
+    where: { id: documentId, userId },
+    data: {
+      capturedAt: result.capturedAt,
+      thumbnailKey: result.thumbnailKey,
+      extractedText: result.description,
+    },
   });
 }
 

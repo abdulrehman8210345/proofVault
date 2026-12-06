@@ -26,3 +26,14 @@ export const completeUploadSchema = z.object({
 export type UploadFileInput = z.infer<typeof uploadFileSchema>;
 export type SignUploadsInput = z.infer<typeof signUploadsSchema>;
 export type CompleteUploadInput = z.infer<typeof completeUploadSchema>;
+
+export const updateDocumentMetaSchema = z.object({
+  documentId: z.string().min(1),
+  kind: z.enum(DocumentKind).optional(),
+  itemId: z.string().min(1).nullable().optional(),
+  caseId: z.string().min(1).nullable().optional(),
+  roomId: z.string().min(1).nullable().optional(),
+  movePhase: z.enum(MovePhase).nullable().optional(),
+});
+
+export type UpdateDocumentMetaInput = z.infer<typeof updateDocumentMetaSchema>;

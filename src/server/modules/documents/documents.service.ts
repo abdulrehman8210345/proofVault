@@ -10,11 +10,13 @@ import {
   UsageMetric,
 } from "@/generated/prisma/enums";
 import { LIFETIME_PERIOD_KEY } from "@/lib/constants";
-import type { UploadFileInput } from "@/lib/validators/upload.schema";
+import type { UpdateDocumentMetaInput, UploadFileInput } from "@/lib/validators/upload.schema";
 import { consumeQuota } from "@/server/db/sql/consume-quota";
 import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction } from "@/server/db/transaction";
 import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
+import { updateChunkLinks } from "@/server/db/sql/update-chunk-links";
+import { findRoomForUser } from "@/server/modules/cases/cases.repository";
 import {
   createDownloadUrl,
   createUploadUrl,
@@ -34,6 +36,7 @@ import {
   createPendingDocuments,
   findDocumentForUser,
   itemBelongsToUser,
+  updateDocumentLinks,
   markDocumentUploaded,
   roomBelongsToUser,
 } from "./documents.repository";
@@ -48,7 +51,9 @@ function defaultKind(mimeType: string): DocumentKind {
   return mimeType === "message/rfc822" ? DocumentKind.EMAIL : DocumentKind.OTHER;
 }
 
-async function assertLinksBelongToUser(userId: string, files: UploadFileInput[]): Promise<void> {
+type LinkedIds = Pick<UploadFileInput, "itemId" | "caseId" | "roomId">;
+
+async function assertLinksBelongToUser(userId: string, files: LinkedIds[]): Promise<void> {
   const checks = [
     ...uniqueDefined(files.map((file) => file.itemId)).map((id) => itemBelongsToUser(userId, id)),
     ...uniqueDefined(files.map((file) => file.caseId)).map((id) => caseBelongsToUser(userId, id)),
@@ -194,5 +199,58 @@ export async function getDocumentDownloadUrl(
     key: document.storageKey,
     filename: document.originalFilename,
     inline,
+  });
+}
+
+export async function getDocumentThumbnailUrl(userId: string, documentId: string): Promise<string> {
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document?.thumbnailKey) throw new NotFoundError();
+
+  return createDownloadUrl({
+    key: document.thumbnailKey,
+    filename: "thumbnail.webp",
+    inline: true,
+  });
+}
+
+export async function updateDocumentMeta(userId: string, input: UpdateDocumentMetaInput) {
+  const document = await findDocumentForUser(userId, input.documentId);
+  if (!document) throw new NotFoundError();
+
+  const itemId = input.itemId === undefined ? document.itemId : input.itemId;
+  const kind = input.kind ?? document.kind;
+  let caseId = input.caseId === undefined ? document.caseId : input.caseId;
+  const roomId = input.roomId === undefined ? document.roomId : input.roomId;
+
+  await assertLinksBelongToUser(userId, [
+    { itemId: itemId ?? undefined, caseId: caseId ?? undefined, roomId: roomId ?? undefined },
+  ]);
+
+  if (roomId) {
+    const room = await findRoomForUser(userId, roomId);
+    if (!room) throw new NotFoundError();
+    if (caseId && caseId !== room.caseId) {
+      throw new ConflictError("That room belongs to a different case.");
+    }
+    caseId = room.caseId;
+  }
+
+  const movePhase =
+    kind === DocumentKind.PHOTO && roomId
+      ? input.movePhase === undefined
+        ? document.movePhase
+        : input.movePhase
+      : null;
+
+  return withTransaction(async (tx) => {
+    const updated = await updateDocumentLinks(
+      userId,
+      document.id,
+      { kind, itemId, caseId, roomId, movePhase },
+      tx,
+    );
+    await updateChunkLinks({ userId, documentId: document.id, itemId, caseId, kind, db: tx });
+
+    return updated;
   });
 }

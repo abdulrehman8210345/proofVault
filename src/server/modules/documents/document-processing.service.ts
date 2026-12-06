@@ -35,6 +35,7 @@ import {
 } from "./documents.repository";
 import { decideFinalStatus } from "./documents.review";
 import { ingestEmailDocument } from "./email-documents.service";
+import { processPhotoDocument } from "./photo-processing.service";
 
 const EMAIL_MIME_TYPE = "message/rfc822";
 
@@ -130,7 +131,8 @@ export async function extractDocumentText(
   }
 
   if (document.kind === DocumentKind.PHOTO) {
-    return { characterCount: 0, attachmentDocumentIds: [] };
+    const photo = await processPhotoDocument(document, documentRunSubject(userId, documentId));
+    return { characterCount: photo.characterCount, attachmentDocumentIds: [] };
   }
 
   const bytes = await downloadObject(document.storageKey);
@@ -205,7 +207,7 @@ export async function chunkAndEmbedDocument(
   if (!document) throw new NotFoundError();
 
   const text = document.extractedText;
-  if (document.kind === DocumentKind.PHOTO || !text?.trim()) return { chunkCount: 0 };
+  if (!text?.trim()) return { chunkCount: 0 };
 
   const chunks = await chunkDocument({
     kind: document.kind,

@@ -3,6 +3,10 @@ import "server-only";
 import { CreditType, UsageMetric } from "@/generated/prisma/enums";
 import { DISPUTE_PACK_BONUS, FREE_PLAN_LIMITS, LIFETIME_PERIOD_KEY } from "@/lib/constants";
 
+import { prisma } from "@/server/db/client";
+import type { DbClient } from "@/server/db/transaction";
+import { countCasesForUser } from "@/server/modules/cases/cases.repository";
+
 import { getCreditBalance, getUsageCount, hasPaidDisputePack } from "./billing.repository";
 
 export type Entitlements = {
@@ -10,7 +14,7 @@ export type Entitlements = {
   documents: { used: number; limit: number };
   aiQuestions: { usedToday: number; limit: number };
   claimDrafts: { freeUsed: number; freeLimit: number; credits: number };
-  caseSlots: { freeLimit: number; credits: number };
+  cases: { used: number; limit: number };
 };
 
 export function currentDayKey(now: Date = new Date()): string {
@@ -22,6 +26,11 @@ export async function getDocumentLimit(userId: string): Promise<number> {
   return FREE_PLAN_LIMITS.documents + Math.max(bonusDocuments, 0);
 }
 
+export async function getCaseLimit(userId: string, db: DbClient = prisma): Promise<number> {
+  const credits = await getCreditBalance(userId, CreditType.CASE_SLOT, db);
+  return FREE_PLAN_LIMITS.cases + Math.max(credits, 0);
+}
+
 export async function getAiQuestionLimit(userId: string): Promise<number> {
   return (await hasPaidDisputePack(userId))
     ? DISPUTE_PACK_BONUS.aiQuestionsPerDay
@@ -29,7 +38,7 @@ export async function getAiQuestionLimit(userId: string): Promise<number> {
 }
 
 export async function getEntitlements(userId: string): Promise<Entitlements> {
-  const [hasPack, documentLimit, aiLimit, documentsUsed, questionsToday, draftsUsed, claimCredits, caseCredits] =
+  const [hasPack, documentLimit, aiLimit, documentsUsed, questionsToday, draftsUsed, claimCredits, casesUsed, caseLimit] =
     await Promise.all([
       hasPaidDisputePack(userId),
       getDocumentLimit(userId),
@@ -38,7 +47,8 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
       getUsageCount(userId, UsageMetric.AI_QUESTIONS, currentDayKey()),
       getUsageCount(userId, UsageMetric.CLAIM_DRAFTS, LIFETIME_PERIOD_KEY),
       getCreditBalance(userId, CreditType.CLAIM),
-      getCreditBalance(userId, CreditType.CASE_SLOT),
+      countCasesForUser(userId),
+      getCaseLimit(userId),
     ]);
 
   return {
@@ -50,6 +60,6 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
       freeLimit: FREE_PLAN_LIMITS.claimDrafts,
       credits: Math.max(claimCredits, 0),
     },
-    caseSlots: { freeLimit: FREE_PLAN_LIMITS.cases, credits: Math.max(caseCredits, 0) },
+    cases: { used: casesUsed, limit: caseLimit },
   };
 }

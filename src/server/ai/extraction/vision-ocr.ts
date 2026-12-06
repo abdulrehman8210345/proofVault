@@ -14,6 +14,7 @@ import { buildOcrPrompt, PROMPT_VERSION } from "../prompts/ocr-document.prompt";
 
 const logger = createLogger({ module: "vision-ocr" });
 
+const GROQ_VISION_MAX_OUTPUT_TOKENS = 900;
 const GROQ_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 type VisionOcrParams = {
@@ -52,7 +53,9 @@ function buildAttempts({ bytes, mimeType, includeDescription }: VisionOcrParams)
     },
   ];
 
-  const groqModel = GROQ_IMAGE_MIME_TYPES.has(mimeType) ? getGroqVisionFallbackModel() : null;
+  const groqModel = GROQ_IMAGE_MIME_TYPES.has(mimeType)
+    ? getGroqVisionFallbackModel({ maxOutputTokens: GROQ_VISION_MAX_OUTPUT_TOKENS })
+    : null;
   if (groqModel) {
     attempts.push({
       provider: AiProvider.GROQ,

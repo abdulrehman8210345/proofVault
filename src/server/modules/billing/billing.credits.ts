@@ -6,6 +6,7 @@ import { consumeQuota } from "@/server/db/sql/consume-quota";
 import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction, type DbClient } from "@/server/db/transaction";
 import { QuotaError } from "@/server/errors";
+import { countCasesForUser } from "@/server/modules/cases/cases.repository";
 
 import {
   appendLedgerEntries,
@@ -34,16 +35,21 @@ export function packCreditEntries(userId: string, purchaseId: string) {
 }
 
 export async function revocationEntries(userId: string, purchaseId: string, db: DbClient) {
-  const [caseBalance, claimBalance, bonusBalance, documentsUsed] = await Promise.all([
+  const [caseBalance, claimBalance, bonusBalance, documentsUsed, casesUsed] = await Promise.all([
     getCreditBalance(userId, CreditType.CASE_SLOT, db),
     getCreditBalance(userId, CreditType.CLAIM, db),
     getCreditBalance(userId, CreditType.DOCUMENT_BONUS, db),
     getUsageCount(userId, UsageMetric.DOCUMENTS, LIFETIME_PERIOD_KEY, db),
+    countCasesForUser(userId, db),
   ]);
 
   const bonusDocumentsInUse = Math.max(0, documentsUsed - FREE_PLAN_LIMITS.documents);
+  const caseSlotsInUse = Math.max(0, casesUsed - FREE_PLAN_LIMITS.cases);
   const unused = {
-    [CreditType.CASE_SLOT]: Math.min(PACK_GRANTS[CreditType.CASE_SLOT], Math.max(caseBalance, 0)),
+    [CreditType.CASE_SLOT]: Math.min(
+      PACK_GRANTS[CreditType.CASE_SLOT],
+      Math.max(0, caseBalance - caseSlotsInUse),
+    ),
     [CreditType.CLAIM]: Math.min(PACK_GRANTS[CreditType.CLAIM], Math.max(claimBalance, 0)),
     [CreditType.DOCUMENT_BONUS]: Math.min(
       PACK_GRANTS[CreditType.DOCUMENT_BONUS],

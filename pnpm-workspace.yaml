@@ -3,5 +3,5 @@ allowBuilds:
   esbuild: true
   prisma: true
   protobufjs: false
-  sharp: false
+  sharp: true
   unrs-resolver: false
