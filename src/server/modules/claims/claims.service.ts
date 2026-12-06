@@ -14,6 +14,7 @@ import { ConflictError, NotFoundError, ProviderError, ValidationError } from "@/
 import { inngest } from "@/server/inngest/client";
 import { claimDecision, claimRequested } from "@/server/inngest/events";
 import { createLogger } from "@/server/logger";
+import { refundClaimAllowance, reserveClaimAllowance } from "@/server/modules/billing/billing.credits";
 import {
   caseBelongsToUser,
   itemBelongsToUser,
@@ -26,6 +27,7 @@ import {
   listRevisions,
   markClaimFailed,
   moveClaimStatus,
+  moveClaimToStatus,
   saveDraftBody,
   saveRecipientEmail,
 } from "./claims.repository";
@@ -37,16 +39,24 @@ export async function startClaim(userId: string, input: StartClaimInput) {
   if (input.caseId && !(await caseBelongsToUser(userId, input.caseId))) throw new NotFoundError();
 
   const claimId = randomUUID();
-  const claim = await createClaim({
-    id: claimId,
-    userId,
-    itemId: input.itemId,
-    caseId: input.caseId,
-    type: input.type,
-    status: ClaimStatus.DRAFTING,
-    issueDescription: input.issueDescription,
-    recipientEmail: input.recipientEmail,
-    graphThreadId: `claim:${claimId}`,
+  const claim = await withTransaction(async (tx) => {
+    const created = await createClaim(
+      {
+        id: claimId,
+        userId,
+        itemId: input.itemId,
+        caseId: input.caseId,
+        type: input.type,
+        status: ClaimStatus.DRAFTING,
+        issueDescription: input.issueDescription,
+        recipientEmail: input.recipientEmail,
+        graphThreadId: `claim:${claimId}`,
+      },
+      tx,
+    );
+    await reserveClaimAllowance(userId, claimId, tx);
+
+    return created;
   });
 
   try {
@@ -57,6 +67,7 @@ export async function startClaim(userId: string, input: StartClaimInput) {
       "Could not queue the claim workflow",
     );
     await markClaimFailed(userId, claimId, START_FAILURE_REASON);
+    await refundClaimAllowance(userId, claimId);
     throw new ProviderError("We couldn't start your claim. Please try again.");
   }
 
@@ -189,4 +200,26 @@ export async function editDraft(userId: string, { claimId, body }: EditDraftInpu
     await moveClaimStatus(userId, claimId, ClaimStatus.DRAFTING, ClaimStatus.AWAITING_APPROVAL);
     throw new ProviderError("We couldn't save your edit. Please try again.");
   }
+}
+
+const CANCELLABLE_STATUSES: ClaimStatus[] = [
+  ClaimStatus.DRAFTING,
+  ClaimStatus.NEEDS_INPUT,
+  ClaimStatus.AWAITING_APPROVAL,
+];
+
+export async function cancelClaim(userId: string, claimId: string): Promise<{ status: ClaimStatus }> {
+  const claim = await getClaim(userId, claimId);
+  if (claim.status === ClaimStatus.CANCELLED) return { status: ClaimStatus.CANCELLED };
+
+  const cancelled = await moveClaimToStatus(
+    userId,
+    claimId,
+    CANCELLABLE_STATUSES,
+    ClaimStatus.CANCELLED,
+  );
+  if (!cancelled) throw new ConflictError("This claim can no longer be cancelled.");
+
+  await refundClaimAllowance(userId, claimId);
+  return { status: ClaimStatus.CANCELLED };
 }

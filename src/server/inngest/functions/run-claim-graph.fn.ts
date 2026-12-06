@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ClaimStatus } from "@/generated/prisma/enums";
+import { refundClaimAllowance } from "@/server/modules/billing/billing.credits";
 import { markClaimFailed } from "@/server/modules/claims/claims.repository";
 import { runClaimWorkflow, type WorkflowCommand } from "@/server/modules/claims/claims.workflow";
 
@@ -38,7 +39,8 @@ export const runClaimGraph = inngest.createFunction(
     retries: 3,
     onFailure: async ({ event }) => {
       const { claimId, userId } = claimRequestedSchema.parse(event.data.event.data);
-      await markClaimFailed(userId, claimId, WORKFLOW_FAILURE_REASON);
+      const failed = await markClaimFailed(userId, claimId, WORKFLOW_FAILURE_REASON);
+      if (failed) await refundClaimAllowance(userId, claimId);
     },
   },
   async ({ event, step }) => {

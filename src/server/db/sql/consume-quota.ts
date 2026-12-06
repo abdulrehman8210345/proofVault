@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import type { UsageMetric } from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
+import type { DbClient } from "@/server/db/transaction";
 
 type ConsumeQuotaParams = {
   userId: string;
@@ -12,6 +13,7 @@ type ConsumeQuotaParams = {
   periodKey: string;
   limit: number;
   amount?: number;
+  db?: DbClient;
 };
 
 export type ConsumeQuotaResult = { allowed: true; used: number } | { allowed: false };
@@ -22,10 +24,11 @@ export async function consumeQuota({
   periodKey,
   limit,
   amount = 1,
+  db = prisma,
 }: ConsumeQuotaParams): Promise<ConsumeQuotaResult> {
   if (amount > limit) return { allowed: false };
 
-  const rows = await prisma.$queryRaw<{ count: number }[]>(Prisma.sql`
+  const rows = await db.$queryRaw<{ count: number }[]>(Prisma.sql`
     INSERT INTO "usage_counters" ("id", "user_id", "metric", "period_key", "count", "updated_at")
     VALUES (${randomUUID()}, ${userId}, ${metric}::"UsageMetric", ${periodKey}, ${amount}, now())
     ON CONFLICT ("user_id", "metric", "period_key")

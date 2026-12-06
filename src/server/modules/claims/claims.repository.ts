@@ -147,3 +147,18 @@ export async function setClaimFailureReason(
     data: { failureReason },
   });
 }
+
+export async function moveClaimToStatus(
+  userId: string,
+  claimId: string,
+  from: ClaimStatus[],
+  to: ClaimStatus,
+  db: DbClient = prisma,
+): Promise<boolean> {
+  const { count } = await db.claim.updateMany({
+    where: { id: claimId, userId, status: { in: from } },
+    data: { status: to },
+  });
+
+  return count === 1;
+}

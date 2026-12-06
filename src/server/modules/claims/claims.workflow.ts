@@ -112,7 +112,7 @@ async function persistOutcome(
       : null,
   };
 
-  await withTransaction(async (tx) => {
+  const wasSaved = await withTransaction(async (tx) => {
     const saved = await saveClaimProgress(
       userId,
       claimId,
@@ -128,7 +128,7 @@ async function persistOutcome(
       },
       tx,
     );
-    if (!saved) return;
+    if (!saved) return false;
 
     if (draft && !draft.isUserEdited) {
       await appendRevision(claimId, draft.subject, draft.body, RevisionAuthor.AI, tx);
@@ -166,7 +166,18 @@ async function persistOutcome(
         tx,
       );
     }
+
+    return true;
   });
+
+  if (!wasSaved) {
+    const current = await findClaimForUser(userId, claimId);
+    return {
+      skipped: true,
+      status: current?.status ?? status,
+      eligibility: current?.eligibility ?? eligibility.verdict,
+    };
+  }
 
   return { skipped: false, status, eligibility: eligibility.verdict };
 }
