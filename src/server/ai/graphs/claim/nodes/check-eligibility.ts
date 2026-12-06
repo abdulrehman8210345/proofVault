@@ -18,7 +18,6 @@ import {
 import type { IssueAnalysis } from "@/server/ai/schemas/issue-analysis.schema";
 import { ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
-import { EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
 
 import type {
   ClaimStateType,
@@ -26,6 +25,8 @@ import type {
   EligibilityResult,
   RetrievedTerm,
 } from "../claim.state";
+import { formatAnswers } from "../letter-input";
+import { claimRunSubject } from "../run-subject";
 
 const logger = createLogger({ module: "check-eligibility-node" });
 
@@ -93,6 +94,7 @@ export function resolveEligibility(
 
 function buildRequest(state: ClaimStateType): string {
   const { context, facts, issueAnalysis, retrievedTerms } = state;
+  const answers = formatAnswers(state);
 
   const sources =
     retrievedTerms.length > 0
@@ -112,7 +114,10 @@ function buildRequest(state: ClaimStateType): string {
     `Person's description:\n${wrapUntrustedDocument(state.issueDescription, MAX_ISSUE_DESCRIPTION_CHARACTERS)}`,
     `FACTS (computed by code):\n${JSON.stringify({ facts, item: context?.item, case: context?.case }, null, 2)}`,
     `SOURCES:\n${sources}`,
-  ].join("\n\n");
+    answers ? `Extra answers from the person:\n${answers}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export async function checkEligibility(state: ClaimStateType): Promise<ClaimStateUpdate> {
@@ -128,14 +133,12 @@ export async function checkEligibility(state: ClaimStateType): Promise<ClaimStat
       messages: [new SystemMessage(ELIGIBILITY_SYSTEM_PROMPT), new HumanMessage(buildRequest(state))],
       kind: AiRunKind.ELIGIBILITY,
       promptVersion: PROMPT_VERSION,
-      subject: {
-        userId: state.userId,
-        subjectType: EVIDENCE_SUBJECT.CLAIM,
-        subjectId: state.claimId,
-      },
+      subject: claimRunSubject(state),
     });
 
-    return { eligibility: resolveEligibility(assessment, state.retrievedTerms, state.issueAnalysis?.category) };
+    const issueCategory = state.clarifications.length === 0 ? state.issueAnalysis?.category : undefined;
+
+    return { eligibility: resolveEligibility(assessment, state.retrievedTerms, issueCategory) };
   } catch (error) {
     logger.error({ err: error, event: "ai.eligibility_failed" }, "Eligibility check failed");
     throw new ProviderError();

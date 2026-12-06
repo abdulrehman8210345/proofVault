@@ -18,6 +18,10 @@ export const PROTECTED_PATH_PREFIXES = [
 
 export const LIFETIME_PERIOD_KEY = "lifetime";
 
+export const MAX_CLARIFICATIONS = 2;
+export const MAX_REDRAFTS = 2;
+export const MAX_CLARIFICATION_ANSWER_CHARACTERS = 1000;
+
 export const REMINDER_OFFSETS_DAYS = [30, 7, 1] as const;
 
 export const REVIEW_CONFIDENCE_THRESHOLD = 0.7;

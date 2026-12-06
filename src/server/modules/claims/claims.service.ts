@@ -3,17 +3,22 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { ClaimStatus } from "@/generated/prisma/enums";
-import type { StartClaimInput } from "@/lib/validators/claim.schema";
-import { NotFoundError, ProviderError } from "@/server/errors";
+import type { StartClaimInput, SubmitClarificationInput } from "@/lib/validators/claim.schema";
+import { ConflictError, NotFoundError, ProviderError } from "@/server/errors";
 import { inngest } from "@/server/inngest/client";
-import { claimRequested } from "@/server/inngest/events";
+import { claimDecision, claimRequested } from "@/server/inngest/events";
 import { createLogger } from "@/server/logger";
 import {
   caseBelongsToUser,
   itemBelongsToUser,
 } from "@/server/modules/documents/documents.repository";
 
-import { createClaim, markClaimFailed } from "./claims.repository";
+import {
+  createClaim,
+  findClaimForUser,
+  markClaimFailed,
+  moveClaimStatus,
+} from "./claims.repository";
 
 const START_FAILURE_REASON = "The claim could not be queued.";
 
@@ -46,4 +51,31 @@ export async function startClaim(userId: string, input: StartClaimInput) {
   }
 
   return claim;
+}
+
+export async function submitClarification(
+  userId: string,
+  { claimId, answer }: SubmitClarificationInput,
+): Promise<void> {
+  const claim = await findClaimForUser(userId, claimId);
+  if (!claim) throw new NotFoundError();
+
+  const moved = await moveClaimStatus(userId, claimId, ClaimStatus.NEEDS_INPUT, ClaimStatus.DRAFTING);
+  if (!moved) throw new ConflictError("This claim is not waiting for an answer.");
+
+  try {
+    await inngest.send(
+      claimDecision.create(
+        { claimId, userId, decision: "clarify", answer },
+        { id: `claim-clarify-${claimId}-${randomUUID()}` },
+      ),
+    );
+  } catch (error) {
+    createLogger({ module: "claims", userId }).error(
+      { err: error, event: "claims.answer_not_queued", claimId },
+      "Could not queue the clarification answer",
+    );
+    await moveClaimStatus(userId, claimId, ClaimStatus.DRAFTING, ClaimStatus.NEEDS_INPUT);
+    throw new ProviderError("We couldn't send your answer. Please try again.");
+  }
 }

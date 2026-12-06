@@ -1,0 +1,12 @@
+import "server-only";
+
+import { prisma } from "@/server/db/client";
+import type { DbClient } from "@/server/db/transaction";
+
+export async function findUserDisplayName(
+  userId: string,
+  db: DbClient = prisma,
+): Promise<string | null> {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { name: true } });
+  return user?.name?.trim() || null;
+}

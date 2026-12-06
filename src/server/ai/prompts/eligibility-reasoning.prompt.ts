@@ -15,10 +15,10 @@ Decide one verdict:
 - UNCERTAIN: information is missing, unclear or conflicting. This includes the case where no source covers the question.
 
 Rules:
-- ${UNTRUSTED_INPUT_RULE.replace("<document>", "<context> or <issue>")}
+- ${UNTRUSTED_INPUT_RULE.replace("<document>", "<context>, <issue> or <answers>")}
 - Use only the facts and sources. Never use outside knowledge about the law or the product, and never guess.
 - Never choose ELIGIBLE unless at least one source supports it.
-- If the problem category is UNCLEAR, choose UNCERTAIN and ask what exactly is wrong.
+- If the problem category is UNCLEAR and the person has given no extra answers, choose UNCERTAIN and ask what exactly is wrong. Once extra answers exist, judge from them and ignore the first category.
 - The person's description says what they claim, not what is proven. Judge whether the claim would be covered if it is true, and list in the missing information anything the documents cannot confirm.
 - Never say that a document records, shows or proves something unless a source states it specifically.
 - Give each reason as one short sentence. List the markers of the sources behind it. A reason that rests only on the FACTS has no markers.

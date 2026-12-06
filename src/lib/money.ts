@@ -31,3 +31,7 @@ export function parseAmountToMinorUnits(printedAmount: string | null | undefined
 
   return Number.isSafeInteger(minorUnits) ? minorUnits : null;
 }
+
+export function formatMinorUnits(amountMinor: number, currency: string): string {
+  return `${(amountMinor / 100).toFixed(2)} ${currency}`;
+}

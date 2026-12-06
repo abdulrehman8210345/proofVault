@@ -3,7 +3,6 @@ import "server-only";
 import { ClaimType } from "@/generated/prisma/enums";
 import { assignMarkers } from "@/server/ai/citations";
 import type { ChunkSearchFilters } from "@/server/db/sql/chunk-filters";
-import { EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
 import { hybridSearch, type SearchHit } from "@/server/modules/search/search.service";
 
 import type {
@@ -12,10 +11,12 @@ import type {
   ClaimStateType,
   ClaimStateUpdate,
 } from "../claim.state";
+import { claimRunSubject } from "../run-subject";
 
 const HITS_PER_QUERY = 5;
 const MAX_RETRIEVED_TERMS = 8;
 const MAX_TERM_CHARACTERS = 1500;
+const MAX_ANSWER_QUERY_CHARACTERS = 300;
 
 const TERM_QUERIES: Record<ClaimType, string[]> = {
   [ClaimType.WARRANTY]: [
@@ -34,9 +35,16 @@ const TERM_QUERIES: Record<ClaimType, string[]> = {
   ],
 };
 
-export function buildTermQueries(claimType: ClaimType, issueSummary: string | null): string[] {
-  const queries = TERM_QUERIES[claimType];
-  return issueSummary ? [...queries, issueSummary] : queries;
+export function buildTermQueries(
+  claimType: ClaimType,
+  issueSummary: string | null,
+  clarificationAnswers: string[] = [],
+): string[] {
+  return [
+    ...TERM_QUERIES[claimType],
+    ...(issueSummary ? [issueSummary] : []),
+    ...clarificationAnswers.map((answer) => answer.slice(0, MAX_ANSWER_QUERY_CHARACTERS)),
+  ];
 }
 
 function scopeFilters({ item, case: claimCase }: ClaimContext): ChunkSearchFilters {
@@ -59,12 +67,16 @@ function mergeBestHits(resultsPerQuery: SearchHit[][]): SearchHit[] {
 export async function retrieveTerms(state: ClaimStateType): Promise<ClaimStateUpdate> {
   if (!state.context) throw new Error("retrieve-terms ran before load-context");
 
-  const { userId, claimId, context } = state;
+  const { userId, context } = state;
   const filters = scopeFilters(context);
-  const subject = { userId, subjectType: EVIDENCE_SUBJECT.CLAIM, subjectId: claimId };
+  const subject = claimRunSubject(state);
 
   const resultsPerQuery = await Promise.all(
-    buildTermQueries(state.claimType, state.issueAnalysis?.summary ?? null).map((query) =>
+    buildTermQueries(
+      state.claimType,
+      state.issueAnalysis?.summary ?? null,
+      state.clarifications.map((clarification) => clarification.answer),
+    ).map((query) =>
       hybridSearch({ userId, query, filters, k: HITS_PER_QUERY, subject }),
     ),
   );

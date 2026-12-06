@@ -1,7 +1,9 @@
 import { Annotation } from "@langchain/langgraph";
 
 import type { ClaimType, DocumentKind, Eligibility, ItemStatus } from "@/generated/prisma/enums";
+import type { IneligibleExplanation } from "@/server/ai/schemas/ineligible-explanation.schema";
 import type { IssueAnalysis } from "@/server/ai/schemas/issue-analysis.schema";
+import type { LetterCritiqueOutput } from "@/server/ai/schemas/letter-critique.schema";
 
 export type ClaimItemContext = {
   id: string;
@@ -23,6 +25,7 @@ export type ClaimItemContext = {
 export type ClaimCaseContext = {
   id: string;
   title: string;
+  counterpartyName: string | null;
   propertyAddress: string | null;
   leaseStart: string | null;
   leaseEnd: string | null;
@@ -45,6 +48,19 @@ export type RetrievedTerm = {
   content: string;
 };
 
+export type Clarification = {
+  question: string;
+  answer: string;
+};
+
+export type LetterDraft = {
+  subject: string;
+  body: string;
+  isLowConfidence: boolean;
+};
+
+export type LetterCritique = LetterCritiqueOutput;
+
 export type EligibilityReasonSource = {
   marker: string;
   chunkId: string;
@@ -65,6 +81,7 @@ export type EligibilityResult = {
 };
 
 export type ClaimContext = {
+  senderName: string | null;
   item: ClaimItemContext | null;
   case: ClaimCaseContext | null;
   documents: ClaimDocumentContext[];
@@ -108,6 +125,15 @@ export const ClaimState = Annotation.Root({
   issueAnalysis: lastValue<IssueAnalysis | null>(() => null),
   retrievedTerms: lastValue<RetrievedTerm[]>(() => []),
   eligibility: lastValue<EligibilityResult | null>(() => null),
+  clarifications: Annotation<Clarification[]>({
+    reducer: (current, update) => [...current, ...update],
+    default: () => [],
+  }),
+  clarifyCount: lastValue<number>(() => 0),
+  explanation: lastValue<IneligibleExplanation | null>(() => null),
+  draft: lastValue<LetterDraft | null>(() => null),
+  critique: lastValue<LetterCritique | null>(() => null),
+  redraftCount: lastValue<number>(() => 0),
 });
 
 export type ClaimStateType = typeof ClaimState.State;

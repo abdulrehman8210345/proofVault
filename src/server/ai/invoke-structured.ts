@@ -15,6 +15,9 @@ import { getFastModel, getGroqFallbackModel, getReasoningModel } from "./models"
 const logger = createLogger({ module: "invoke-structured" });
 
 const GROQ_ATTEMPTS = 2;
+const MAX_RATE_LIMIT_WAIT_MS = 10_000;
+const RATE_LIMIT_PADDING_MS = 250;
+const RETRY_HINT_PATTERN = /try again in ([\d.]+)(ms|s)\b/i;
 
 type ModelTier = "reasoning" | "fast";
 
@@ -35,6 +38,18 @@ type InvokeStructuredParams<TSchema extends z.ZodObject> = {
   promptVersion: string;
   subject: AiRunSubject;
 };
+
+function rateLimitWaitMs(error: unknown): number {
+  const match = RETRY_HINT_PATTERN.exec(error instanceof Error ? error.message : "");
+  if (!match) return 0;
+
+  const hintMs = Number(match[1]) * (match[2].toLowerCase() === "ms" ? 1 : 1000);
+  return Math.min(Math.ceil(hintMs) + RATE_LIMIT_PADDING_MS, MAX_RATE_LIMIT_WAIT_MS);
+}
+
+function sleep(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
 
 function stripNulls(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripNulls);
@@ -97,7 +112,9 @@ export async function invokeStructured<TSchema extends z.ZodObject>(
   const { tier, schema, schemaName, messages, kind, promptVersion, subject } = params;
   let lastError: unknown;
 
-  for (const attempt of buildAttempts(tier, schema, schemaName)) {
+  const attempts = buildAttempts(tier, schema, schemaName);
+
+  for (const [index, attempt] of attempts.entries()) {
     try {
       return await trackAiRun(
         {
@@ -124,6 +141,9 @@ export async function invokeStructured<TSchema extends z.ZodObject>(
         { err: error, event: "ai.provider_failed", provider: attempt.provider },
         "AI provider attempt failed",
       );
+
+      const hasNextAttempt = index < attempts.length - 1;
+      if (hasNextAttempt) await sleep(rateLimitWaitMs(error));
     }
   }
 

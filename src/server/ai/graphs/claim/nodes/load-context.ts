@@ -6,6 +6,7 @@ import { findCaseForUser } from "@/server/modules/cases/cases.repository";
 import { findClaimForUser } from "@/server/modules/claims/claims.repository";
 import { listDocumentsForScope } from "@/server/modules/documents/documents.repository";
 import { findItemForUser } from "@/server/modules/items/items.repository";
+import { findUserDisplayName } from "@/server/modules/users/users.repository";
 
 import type { ClaimContext, ClaimStateType, ClaimStateUpdate } from "../claim.state";
 
@@ -15,9 +16,10 @@ export async function loadContext(state: ClaimStateType): Promise<ClaimStateUpda
   const claim = await findClaimForUser(userId, claimId);
   if (!claim) throw new NotFoundError();
 
-  const [item, claimCase] = await Promise.all([
+  const [item, claimCase, senderName] = await Promise.all([
     claim.itemId ? findItemForUser(userId, claim.itemId) : null,
     claim.caseId ? findCaseForUser(userId, claim.caseId) : null,
+    findUserDisplayName(userId),
   ]);
   const documents = await listDocumentsForScope(userId, {
     itemId: item?.id,
@@ -25,6 +27,7 @@ export async function loadContext(state: ClaimStateType): Promise<ClaimStateUpda
   });
 
   const context: ClaimContext = {
+    senderName,
     item: item && {
       id: item.id,
       name: item.name,
@@ -44,6 +47,7 @@ export async function loadContext(state: ClaimStateType): Promise<ClaimStateUpda
     case: claimCase && {
       id: claimCase.id,
       title: claimCase.title,
+      counterpartyName: claimCase.counterpartyName,
       propertyAddress: claimCase.propertyAddress,
       leaseStart: toCalendarString(claimCase.leaseStart),
       leaseEnd: toCalendarString(claimCase.leaseEnd),

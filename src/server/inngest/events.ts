@@ -28,3 +28,15 @@ export const claimRequestedSchema = z.object({
 export const claimRequested = eventType("claim/requested", {
   schema: claimRequestedSchema,
 });
+
+export const claimDecisionSchema = z.object({
+  claimId: z.string().min(1),
+  userId: z.string().min(1),
+  decision: z.enum(["approve", "reject", "clarify"]),
+  editedBody: z.string().optional(),
+  answer: z.string().optional(),
+});
+
+export const claimDecision = eventType("claim/decision", {
+  schema: claimDecisionSchema,
+});

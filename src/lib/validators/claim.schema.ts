@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ClaimType } from "@/generated/prisma/enums";
+import { MAX_CLARIFICATION_ANSWER_CHARACTERS } from "@/lib/constants";
 
 export const MIN_ISSUE_DESCRIPTION_CHARACTERS = 10;
 export const MAX_ISSUE_DESCRIPTION_CHARACTERS = 2000;
@@ -29,3 +30,10 @@ export const startClaimSchema = z
   });
 
 export type StartClaimInput = z.infer<typeof startClaimSchema>;
+
+export const submitClarificationSchema = z.object({
+  claimId: z.string().min(1),
+  answer: z.string().trim().min(1).max(MAX_CLARIFICATION_ANSWER_CHARACTERS),
+});
+
+export type SubmitClarificationInput = z.infer<typeof submitClarificationSchema>;

@@ -13,9 +13,9 @@ import {
 import { issueAnalysisSchema } from "@/server/ai/schemas/issue-analysis.schema";
 import { ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
-import { EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
 
 import type { ClaimContext, ClaimStateType, ClaimStateUpdate } from "../claim.state";
+import { claimRunSubject } from "../run-subject";
 
 const logger = createLogger({ module: "classify-issue-node" });
 
@@ -45,11 +45,7 @@ export async function classifyIssue(state: ClaimStateType): Promise<ClaimStateUp
       messages: [new SystemMessage(CLASSIFY_ISSUE_SYSTEM_PROMPT), new HumanMessage(request)],
       kind: AiRunKind.CLASSIFY,
       promptVersion: PROMPT_VERSION,
-      subject: {
-        userId: state.userId,
-        subjectType: EVIDENCE_SUBJECT.CLAIM,
-        subjectId: state.claimId,
-      },
+      subject: claimRunSubject(state),
     });
 
     return {
