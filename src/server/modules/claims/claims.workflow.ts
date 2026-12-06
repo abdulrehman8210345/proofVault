@@ -1,8 +1,10 @@
 import "server-only";
 
+import { awaitAllCallbacks } from "@langchain/core/callbacks/promises";
+
 import type { Prisma } from "@/generated/prisma/client";
 import { ClaimStatus, Eligibility } from "@/generated/prisma/enums";
-import { getClaimGraph } from "@/server/ai/graphs/claim/claim.graph";
+import { getClaimGraph, type ClaimGraph } from "@/server/ai/graphs/claim/claim.graph";
 import type {
   ClaimStateType,
   EligibilityResult,
@@ -55,6 +57,18 @@ async function persistAssessment(
   return { skipped: false, status, eligibility: eligibility.verdict };
 }
 
+async function invokeGraph(
+  graph: ClaimGraph,
+  config: Parameters<ClaimGraph["invoke"]>[1],
+  input: Parameters<ClaimGraph["invoke"]>[0],
+) {
+  try {
+    return await graph.invoke(input, config);
+  } finally {
+    await awaitAllCallbacks();
+  }
+}
+
 export async function runClaimWorkflow(
   userId: string,
   claimId: string,
@@ -70,6 +84,16 @@ export async function runClaimWorkflow(
   const config = {
     configurable: { thread_id: claim.graphThreadId },
     recursionLimit: GRAPH_RECURSION_LIMIT,
+    runName: "claim-workflow",
+    tags: ["claim", claim.type],
+    metadata: { claimId },
+  };
+
+  const initialInput = {
+    claimId,
+    userId,
+    claimType: claim.type,
+    issueDescription: claim.issueDescription,
   };
 
   const snapshot = await graph.getState(config);
@@ -78,17 +102,7 @@ export async function runClaimWorkflow(
 
   const finalState = isFinished
     ? snapshot.values
-    : await graph.invoke(
-        hasStarted
-          ? null
-          : {
-              claimId,
-              userId,
-              claimType: claim.type,
-              issueDescription: claim.issueDescription,
-            },
-        config,
-      );
+    : await invokeGraph(graph, config, hasStarted ? null : initialInput);
 
   return persistAssessment(userId, claimId, finalState);
 }

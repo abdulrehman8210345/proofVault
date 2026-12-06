@@ -10,7 +10,7 @@ import {
   AiRunStatus,
   type AskGrounding,
 } from "@/generated/prisma/enums";
-import { AI_CALL_TIMEOUT_MS } from "@/lib/constants";
+import { AI_CALL_TIMEOUT_MS, ASK_FIRST_TOKEN_TIMEOUT_MS } from "@/lib/constants";
 import type { AskScope } from "@/lib/validators/ask.schema";
 import { ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
@@ -37,7 +37,7 @@ const MAX_ANSWER_TOKENS = 800;
 type StreamableChat = {
   stream(
     messages: BaseMessage[],
-    options?: { timeout?: number },
+    options?: { timeout?: number; signal?: AbortSignal },
   ): Promise<AsyncIterable<AIMessageChunk>>;
 };
 
@@ -117,10 +117,20 @@ async function* generateAnswer(
     let streamedAnything = false;
     let aggregate: AIMessageChunk | undefined;
 
+    const firstTokenDeadline = new AbortController();
+    const firstTokenTimer = setTimeout(
+      () => firstTokenDeadline.abort(),
+      ASK_FIRST_TOKEN_TIMEOUT_MS,
+    );
+
     try {
-      const stream = await attempt.chat.stream(messages, { timeout: AI_CALL_TIMEOUT_MS });
+      const stream = await attempt.chat.stream(messages, {
+        timeout: AI_CALL_TIMEOUT_MS,
+        signal: firstTokenDeadline.signal,
+      });
 
       for await (const chunk of stream) {
+        clearTimeout(firstTokenTimer);
         aggregate = aggregate ? aggregate.concat(chunk) : chunk;
         const piece = chunk.text;
         if (!piece) continue;
@@ -176,6 +186,8 @@ async function* generateAnswer(
 
       if (streamedAnything) throw new ProviderError();
       lastError = error;
+    } finally {
+      clearTimeout(firstTokenTimer);
     }
   }
 
