@@ -1,6 +1,6 @@
 import type { SearchHit } from "@/server/modules/search/search.service";
 
-const MARKER_PATTERN = /\[(S\d+)\]/g;
+const MARKER_PATTERN = /[\[【]\s*(S\d+)\s*[\]】]/g;
 const PREVIEW_CHARACTERS = 160;
 
 export type CitationSource = {
@@ -33,7 +33,7 @@ export function resolveCitations(
   const sourceByMarker = new Map(sources.map((source) => [source.marker, source]));
   const citations = new Map<string, AnswerCitation>();
 
-  const cleanedAnswer = answer.replace(MARKER_PATTERN, (match, marker: string) => {
+  const cleanedAnswer = answer.replace(MARKER_PATTERN, (_match, marker: string) => {
     const source = sourceByMarker.get(marker);
     if (!source) return "";
 
@@ -47,7 +47,7 @@ export function resolveCitations(
       });
     }
 
-    return match;
+    return `[${marker}]`;
   });
 
   return { answer: cleanedAnswer.replace(/[ \t]{2,}/g, " ").trim(), citations: [...citations.values()] };

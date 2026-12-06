@@ -116,3 +116,12 @@ export function findItemWithDocuments(userId: string, itemId: string, db: DbClie
     },
   });
 }
+
+export function listActiveItemsForUser(userId: string, limit: number, db: DbClient = prisma) {
+  return db.item.findMany({
+    where: { userId, status: ItemStatus.ACTIVE },
+    orderBy: [{ warrantyEndsAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+    take: limit,
+    select: { id: true, name: true },
+  });
+}

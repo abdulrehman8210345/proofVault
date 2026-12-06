@@ -1,37 +1,19 @@
 import "server-only";
 
-import { HumanMessage, SystemMessage, type BaseMessage } from "@langchain/core/messages";
-import type { AIMessageChunk } from "@langchain/core/messages";
+import type { AIMessageChunk, BaseMessage } from "@langchain/core/messages";
 
 import { env } from "@/env";
-import {
-  AiProvider,
-  AiRunKind,
-  AiRunStatus,
-  type AskGrounding,
-} from "@/generated/prisma/enums";
+import { AiProvider, AiRunKind, AiRunStatus } from "@/generated/prisma/enums";
 import { AI_CALL_TIMEOUT_MS, ASK_FIRST_TOKEN_TIMEOUT_MS } from "@/lib/constants";
-import type { AskScope } from "@/lib/validators/ask.schema";
 import { ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
-import { hybridSearch } from "@/server/modules/search/search.service";
 
 import { recordAiRun, usageFromMessage, type AiRunSubject } from "../ai-runs";
-import { KIND_LABELS } from "../chunking/chunk-header";
-import { assignMarkers, resolveCitations, type AnswerCitation } from "../citations";
-import { NOT_FOUND_ANSWER } from "../guardrails/disclaimers";
 import { getGroqFallbackModel, getReasoningModel } from "../models";
-import {
-  buildAnswerSystemPrompt,
-  buildQuestionMessage,
-  formatContext,
-  NOT_FOUND_MARKER,
-  PROMPT_VERSION,
-} from "../prompts/answer-with-citations.prompt";
+import { NOT_FOUND_MARKER, PROMPT_VERSION } from "../prompts/answer-with-citations.prompt";
 
-const logger = createLogger({ module: "rag-answer-chain" });
+const logger = createLogger({ module: "stream-answer-text" });
 
-const SOURCE_COUNT = 8;
 const MAX_ANSWER_TOKENS = 800;
 
 type StreamableChat = {
@@ -47,37 +29,17 @@ type AnswerAttempt = {
   chat: StreamableChat;
 };
 
-type GeneratedAnswer = {
+export type StreamedAnswer = {
   text: string;
   isNotFound: boolean;
   aiRunId: string | null;
 };
 
-export type AskStreamEvent =
-  | { type: "status"; message: string }
-  | { type: "token"; text: string }
-  | { type: "citations"; citations: AnswerCitation[] }
-  | { type: "grounding"; grounding: AskGrounding }
-  | {
-      type: "done";
-      answer: string;
-      citations: AnswerCitation[];
-      grounding: AskGrounding;
-      aiRunId: string | null;
-    };
-
-type StreamRagAnswerParams = {
-  userId: string;
-  question: string;
-  scope: AskScope;
+type StreamAnswerParams = {
+  messages: BaseMessage[];
   subject: AiRunSubject;
+  onToken: (text: string) => void;
 };
-
-function filtersFor(scope: AskScope) {
-  if (scope.type === "ITEM") return { itemId: scope.id };
-  if (scope.type === "CASE") return { caseId: scope.id };
-  return {};
-}
 
 function buildAttempts(): AnswerAttempt[] {
   const attempts: AnswerAttempt[] = [
@@ -96,10 +58,11 @@ function buildAttempts(): AnswerAttempt[] {
   return attempts;
 }
 
-async function* generateAnswer(
-  messages: BaseMessage[],
-  subject: AiRunSubject,
-): AsyncGenerator<AskStreamEvent, GeneratedAnswer> {
+export async function streamAnswerText({
+  messages,
+  subject,
+  onToken,
+}: StreamAnswerParams): Promise<StreamedAnswer> {
   let lastError: unknown;
 
   for (const attempt of buildAttempts()) {
@@ -150,17 +113,17 @@ async function* generateAnswer(
           }
 
           streamedAnything = true;
-          yield { type: "token", text };
+          onToken(text);
           continue;
         }
 
         streamedAnything = true;
-        yield { type: "token", text: piece };
+        onToken(piece);
       }
 
       if (!hasDecided && text.trim() !== "" && !NOT_FOUND_MARKER.startsWith(text.trim())) {
         streamedAnything = true;
-        yield { type: "token", text };
+        onToken(text);
       }
       if (!hasDecided && text.trim() === NOT_FOUND_MARKER) isNotFound = true;
 
@@ -193,71 +156,4 @@ async function* generateAnswer(
 
   logger.error({ err: lastError, event: "ai.answer_failed" }, "Answer failed on every provider");
   throw new ProviderError();
-}
-
-function* notFoundEvents(aiRunId: string | null): Generator<AskStreamEvent> {
-  yield { type: "citations", citations: [] };
-  yield { type: "grounding", grounding: "NOT_FOUND" };
-  yield {
-    type: "done",
-    answer: NOT_FOUND_ANSWER,
-    citations: [],
-    grounding: "NOT_FOUND",
-    aiRunId,
-  };
-}
-
-export async function* streamRagAnswer({
-  userId,
-  question,
-  scope,
-  subject,
-}: StreamRagAnswerParams): AsyncGenerator<AskStreamEvent> {
-  yield { type: "status", message: "Searching your documents…" };
-
-  const hits = await hybridSearch({
-    userId,
-    query: question,
-    filters: filtersFor(scope),
-    k: SOURCE_COUNT,
-    subject,
-  });
-
-  if (hits.length === 0) {
-    yield* notFoundEvents(null);
-    return;
-  }
-
-  yield { type: "status", message: "Reading the best matches…" };
-
-  const sources = assignMarkers(hits);
-  const context = formatContext(
-    sources.map(({ marker, hit }) => ({
-      marker,
-      label: KIND_LABELS[hit.kind],
-      pageNumber: hit.pageNumber,
-      content: hit.content,
-    })),
-  );
-  const today = new Date().toISOString().slice(0, 10);
-
-  const generated = yield* generateAnswer(
-    [
-      new SystemMessage(buildAnswerSystemPrompt(today)),
-      new HumanMessage(buildQuestionMessage(question, context)),
-    ],
-    subject,
-  );
-
-  if (generated.isNotFound) {
-    yield* notFoundEvents(generated.aiRunId);
-    return;
-  }
-
-  const { answer, citations } = resolveCitations(generated.text, sources);
-  const grounding: AskGrounding = citations.length > 0 ? "GROUNDED" : "PARTIAL";
-
-  yield { type: "citations", citations };
-  yield { type: "grounding", grounding };
-  yield { type: "done", answer, citations, grounding, aiRunId: generated.aiRunId };
 }

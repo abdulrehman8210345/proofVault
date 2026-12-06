@@ -1,5 +1,7 @@
 import { Annotation } from "@langchain/langgraph";
 
+import type { ItemDateFacts } from "@/lib/item-date-facts";
+
 import type { ClaimType, DocumentKind, Eligibility, ItemStatus } from "@/generated/prisma/enums";
 import type { IneligibleExplanation } from "@/server/ai/schemas/ineligible-explanation.schema";
 import type { IssueAnalysis } from "@/server/ai/schemas/issue-analysis.schema";
@@ -90,21 +92,9 @@ export type ClaimContext = {
   documents: ClaimDocumentContext[];
 };
 
-export type DeadlineStatus = "ACTIVE" | "EXPIRED" | "UNKNOWN";
-
-export type DeadlineFacts = {
-  endsOn: string | null;
-  status: DeadlineStatus;
-  daysRemaining: number | null;
-};
-
 export type ClaimFacts = {
   today: string;
-  item: {
-    daysSincePurchase: number | null;
-    warranty: DeadlineFacts;
-    returnWindow: DeadlineFacts;
-  } | null;
+  item: ItemDateFacts | null;
   lease: {
     leaseStart: string | null;
     leaseEnd: string | null;
@@ -114,9 +104,7 @@ export type ClaimFacts = {
   } | null;
 };
 
-function lastValue<T>(defaultValue: () => T) {
-  return Annotation<T>({ reducer: (_current, update) => update, default: defaultValue });
-}
+import { lastValue } from "../state-helpers";
 
 export const ClaimState = Annotation.Root({
   claimId: Annotation<string>(),

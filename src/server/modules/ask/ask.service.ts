@@ -7,8 +7,11 @@ import {
   UsageMetric,
   type AskGrounding,
 } from "@/generated/prisma/enums";
+import { ASK_HISTORY_MESSAGES } from "@/lib/constants";
 import type { AskScope } from "@/lib/validators/ask.schema";
-import { streamRagAnswer, type AskStreamEvent } from "@/server/ai/chains/rag-answer.chain";
+import type { AskStreamEvent } from "@/server/ai/ask-events";
+import type { HistoryMessage } from "@/server/ai/graphs/qa/qa.state";
+import { streamAgenticAnswer } from "@/server/ai/graphs/qa/run-qa-graph";
 import type { AnswerCitation } from "@/server/ai/citations";
 import { consumeQuota } from "@/server/db/sql/consume-quota";
 import { refundQuota } from "@/server/db/sql/refund-quota";
@@ -23,6 +26,7 @@ import {
 import {
   createMessage,
   createSession,
+  findRecentMessages,
   findSessionForUser,
   findSessionWithMessages,
   touchSession,
@@ -113,6 +117,9 @@ export async function startAnswer({
   const existing = sessionId ? await findSessionForUser(userId, sessionId) : null;
   if (sessionId && !existing) throw new NotFoundError();
 
+  const history: HistoryMessage[] = existing
+    ? await findRecentMessages(existing.id, ASK_HISTORY_MESSAGES)
+    : [];
   const effectiveScope = existing ? scopeFromSession(existing) : scope;
   if (!existing) await assertScopeBelongsToUser(userId, effectiveScope);
 
@@ -140,10 +147,11 @@ export async function startAnswer({
 
   async function* events(): AsyncGenerator<AskServiceEvent> {
     try {
-      for await (const event of streamRagAnswer({
+      for await (const event of streamAgenticAnswer({
         userId,
         question,
         scope: effectiveScope,
+        history,
         subject: { userId, subjectType: SESSION_SUBJECT_TYPE, subjectId: activeSessionId },
       })) {
         if (event.type !== "done") {

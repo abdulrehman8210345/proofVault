@@ -1,36 +1,17 @@
 import "server-only";
 
 import { daysBetween, parseCalendarDate, startOfTodayUtc, toCalendarString } from "@/lib/deadlines";
+import { computeItemDateFacts } from "@/lib/item-date-facts";
 
-import type {
-  ClaimContext,
-  ClaimFacts,
-  ClaimStateType,
-  ClaimStateUpdate,
-  DeadlineFacts,
-} from "../claim.state";
-
-function describeDeadline(endsOn: string | null, today: Date): DeadlineFacts {
-  const endDate = parseCalendarDate(endsOn);
-  if (!endDate) return { endsOn: null, status: "UNKNOWN", daysRemaining: null };
-
-  const daysRemaining = daysBetween(today, endDate);
-  return { endsOn, status: daysRemaining >= 0 ? "ACTIVE" : "EXPIRED", daysRemaining };
-}
+import type { ClaimContext, ClaimFacts, ClaimStateType, ClaimStateUpdate } from "../claim.state";
 
 export function computeClaimFacts(context: ClaimContext, today: Date): ClaimFacts {
   const { item, case: claimCase } = context;
-
-  const purchaseDate = parseCalendarDate(item?.purchaseDate);
   const leaseEnd = parseCalendarDate(claimCase?.leaseEnd);
 
   return {
     today: toCalendarString(today) ?? "",
-    item: item && {
-      daysSincePurchase: purchaseDate ? daysBetween(purchaseDate, today) : null,
-      warranty: describeDeadline(item.warrantyEndsAt, today),
-      returnWindow: describeDeadline(item.returnDeadline, today),
-    },
+    item: item && computeItemDateFacts(item, today),
     lease: claimCase && {
       leaseStart: claimCase.leaseStart,
       leaseEnd: claimCase.leaseEnd,

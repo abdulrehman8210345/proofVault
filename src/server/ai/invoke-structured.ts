@@ -37,6 +37,7 @@ type InvokeStructuredParams<TSchema extends z.ZodObject> = {
   kind: AiRunKind;
   promptVersion: string;
   subject: AiRunSubject;
+  timeoutMs?: number;
 };
 
 function rateLimitWaitMs(error: unknown): number {
@@ -109,7 +110,16 @@ function buildAttempts(
 export async function invokeStructured<TSchema extends z.ZodObject>(
   params: InvokeStructuredParams<TSchema>,
 ): Promise<z.output<TSchema>> {
-  const { tier, schema, schemaName, messages, kind, promptVersion, subject } = params;
+  const {
+    tier,
+    schema,
+    schemaName,
+    messages,
+    kind,
+    promptVersion,
+    subject,
+    timeoutMs = AI_CALL_TIMEOUT_MS,
+  } = params;
   let lastError: unknown;
 
   const attempts = buildAttempts(tier, schema, schemaName);
@@ -126,7 +136,7 @@ export async function invokeStructured<TSchema extends z.ZodObject>(
         },
         async () => {
           const { raw, parsed } = await attempt.runnable.invoke(messages, {
-            timeout: AI_CALL_TIMEOUT_MS,
+            timeout: timeoutMs,
           });
 
           return {

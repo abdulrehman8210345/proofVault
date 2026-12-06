@@ -33,3 +33,14 @@ export function createMessage(data: Prisma.AskMessageUncheckedCreateInput) {
 export async function touchSession(sessionId: string): Promise<void> {
   await prisma.askSession.update({ where: { id: sessionId }, data: { updatedAt: new Date() } });
 }
+
+export async function findRecentMessages(sessionId: string, limit: number) {
+  const messages = await prisma.askMessage.findMany({
+    where: { sessionId },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: { role: true, content: true },
+  });
+
+  return messages.reverse();
+}
