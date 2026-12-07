@@ -5,6 +5,7 @@ import { ZodError, type ZodType } from "zod";
 
 import { AppError, RateLimitError, ValidationError, type ErrorCode } from "@/server/errors";
 import { createCorrelationId, createLogger } from "@/server/logger";
+import { reportError } from "@/server/monitoring";
 
 type ErrorBody = {
   error: {
@@ -42,6 +43,7 @@ export function toErrorPayload(error: unknown): { status: number; error: ErrorBo
     { err: error },
     "Unhandled route error",
   );
+  reportError(error, { correlationId, source: "route" });
 
   return {
     status: 500,

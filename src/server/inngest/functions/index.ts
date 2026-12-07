@@ -8,6 +8,7 @@ import { runClaimGraph } from "./run-claim-graph.fn";
 import { runComparisonGraph } from "./run-comparison-graph.fn";
 import { sendClaimEmailFn } from "./send-claim-email.fn";
 import { sendReminder } from "./send-reminder.fn";
+import { sendWelcomeEmailFn } from "./send-welcome-email.fn";
 import { verifyEvidenceChain } from "./verify-evidence-chain.fn";
 
 export const functions = [
@@ -21,5 +22,6 @@ export const functions = [
   runComparisonGraph,
   sendClaimEmailFn,
   sendReminder,
+  sendWelcomeEmailFn,
   verifyEvidenceChain,
 ];

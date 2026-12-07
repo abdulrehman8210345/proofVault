@@ -94,3 +94,11 @@ export const evidenceVerifyRequestedSchema = z.object({
 export const evidenceVerifyRequested = eventType("evidence/verify-requested", {
   schema: evidenceVerifyRequestedSchema,
 });
+
+export const userCreatedSchema = z.object({
+  userId: z.string().min(1),
+});
+
+export const userCreated = eventType("user/created", {
+  schema: userCreatedSchema,
+});

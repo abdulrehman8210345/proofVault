@@ -1,6 +1,7 @@
 import "server-only";
 
-import { DATA_EXPORT_LINK_TTL_SECONDS } from "@/lib/constants";
+import { env } from "@/env";
+import { DATA_EXPORT_LINK_TTL_SECONDS, DEFAULT_SIGNED_IN_PATH } from "@/lib/constants";
 import {
   AccountDeletedEmail,
   ACCOUNT_DELETED_SUBJECT,
@@ -9,6 +10,7 @@ import {
   DataExportEmail,
   DATA_EXPORT_SUBJECT,
 } from "@/server/integrations/email/templates/data-export";
+import { WelcomeEmail, WELCOME_SUBJECT } from "@/server/integrations/email/templates/welcome";
 import { sendEmail } from "@/server/integrations/email/email.service";
 import { createDownloadUrl } from "@/server/integrations/storage";
 
@@ -43,5 +45,20 @@ export async function sendAccountDeletedEmail(email: string, name: string | null
     to: email,
     subject: ACCOUNT_DELETED_SUBJECT,
     template: AccountDeletedEmail({ name }),
+  });
+}
+
+export async function sendWelcomeEmail(userId: string): Promise<void> {
+  const profile = await findProfile(userId);
+  if (!profile) return;
+
+  await sendEmail({
+    to: profile.email,
+    subject: WELCOME_SUBJECT,
+    template: WelcomeEmail({
+      name: profile.name,
+      vaultUrl: `${env.APP_URL}${DEFAULT_SIGNED_IN_PATH}`,
+      settingsUrl: `${env.APP_URL}/settings`,
+    }),
   });
 }

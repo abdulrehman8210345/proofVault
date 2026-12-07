@@ -31,6 +31,7 @@ export const env = createEnv({
     STRIPE_PRICE_DISPUTE_PACK: z.string().optional(),
     UPSTASH_REDIS_REST_URL: z.url().optional(),
     UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+    SENTRY_DSN: z.url().optional(),
     INBOUND_EMAIL_DOMAIN: z.string().min(1).optional(),
     INBOUND_EMAIL_WEBHOOK_SECRET: z.string().min(16).optional(),
     LANGSMITH_TRACING: z.enum(["true", "false"]).optional(),
@@ -46,6 +47,7 @@ export const env = createEnv({
 
   client: {
     NEXT_PUBLIC_APP_URL: z.url(),
+    NEXT_PUBLIC_SENTRY_DSN: z.url().optional(),
   },
 
   runtimeEnv: {
@@ -77,6 +79,7 @@ export const env = createEnv({
     STRIPE_PRICE_DISPUTE_PACK: process.env.STRIPE_PRICE_DISPUTE_PACK,
     UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
+    SENTRY_DSN: process.env.SENTRY_DSN,
     INBOUND_EMAIL_DOMAIN: process.env.INBOUND_EMAIL_DOMAIN,
     INBOUND_EMAIL_WEBHOOK_SECRET: process.env.INBOUND_EMAIL_WEBHOOK_SECRET,
     LANGSMITH_TRACING: process.env.LANGSMITH_TRACING,
@@ -89,6 +92,7 @@ export const env = createEnv({
     INNGEST_EVENT_KEY: process.env.INNGEST_EVENT_KEY,
     INNGEST_SIGNING_KEY: process.env.INNGEST_SIGNING_KEY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
   },
 
   emptyStringAsUndefined: true,

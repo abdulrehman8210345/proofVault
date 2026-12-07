@@ -2,4 +2,6 @@ import "server-only";
 
 import { Inngest } from "inngest";
 
-export const inngest = new Inngest({ id: "proofvault" });
+import { SentryMiddleware } from "./sentry-middleware";
+
+export const inngest = new Inngest({ id: "proofvault", middleware: [SentryMiddleware] });
