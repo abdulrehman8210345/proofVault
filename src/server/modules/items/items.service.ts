@@ -10,7 +10,13 @@ import {
   startOfTodayUtc,
   toCalendarString,
 } from "@/lib/deadlines";
-import { listItemsSchema, type ListItemsInput, type UpdateItemInput } from "@/lib/validators/item.schema";
+import {
+  createItemSchema,
+  listItemsSchema,
+  type CreateItemInput,
+  type ListItemsInput,
+  type UpdateItemInput,
+} from "@/lib/validators/item.schema";
 import { withTransaction, type DbClient } from "@/server/db/transaction";
 import { NotFoundError } from "@/server/errors";
 import {
@@ -19,7 +25,10 @@ import {
   markItemDocumentsReviewed,
 } from "@/server/modules/documents/documents.repository";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
+import { listClaimsForItem } from "@/server/modules/claims/claims.repository";
 import { cancelForItem, scheduleForItem } from "@/server/modules/reminders/reminders.service";
+import { findRemindersForItem } from "@/server/modules/reminders/reminders.repository";
+import { enforceRateLimit } from "@/server/security/rate-limit";
 
 import { isSameProduct } from "./item-matching";
 import {
@@ -273,12 +282,13 @@ export function updateItem(userId: string, input: UpdateItemInput) {
 }
 
 export async function listItems(userId: string, input: ListItemsInput = {}) {
-  const { status, expiringWithinDays, limit, cursor } = listItemsSchema.parse(input);
+  const { status, search, expiringWithinDays, limit, cursor } = listItemsSchema.parse(input);
 
   const today = startOfTodayUtc();
   const rows = await listItemsForUser({
     userId,
     status,
+    search,
     expiringFrom: expiringWithinDays ? today : undefined,
     expiringTo: expiringWithinDays ? shiftCalendarDays(today, expiringWithinDays) : undefined,
     limit,
@@ -320,4 +330,63 @@ export function archiveItem(userId: string, itemId: string) {
 
     return archived;
   });
+}
+
+export async function createManualItem(userId: string, input: CreateItemInput) {
+  await enforceRateLimit(userId, "MUTATION");
+  const data = createItemSchema.parse(input);
+  const purchaseDate = parseCalendarDate(data.purchaseDate);
+
+  return withTransaction(async (tx) => {
+    const item = await createItem(
+      {
+        userId,
+        name: data.name,
+        brand: data.brand,
+        model: data.model,
+        serialNumber: data.serialNumber,
+        merchant: data.merchant,
+        notes: data.notes,
+        purchaseDate,
+        priceMinor: data.priceMinor,
+        currency: data.currency,
+        warrantyMonths: data.warrantyMonths,
+        warrantyEndsAt: computeWarrantyEndsAt(purchaseDate, data.warrantyMonths),
+        returnWindowDays: data.returnWindowDays,
+        returnDeadline: computeReturnDeadline(purchaseDate, data.returnWindowDays),
+      },
+      tx,
+    );
+
+    await scheduleForItem(item, tx);
+    await appendEvent(
+      {
+        userId,
+        type: EvidenceEventType.ITEM_CREATED,
+        subjectType: EVIDENCE_SUBJECT.ITEM,
+        subjectId: item.id,
+        payload: { itemId: item.id, name: item.name, manual: true },
+      },
+      tx,
+    );
+
+    return item;
+  });
+}
+
+export async function getItemDetail(userId: string, itemId: string) {
+  const item = await getItemWithDocuments(userId, itemId);
+  const [reminders, claims] = await Promise.all([
+    findRemindersForItem(userId, itemId),
+    listClaimsForItem(userId, itemId),
+  ]);
+
+  return {
+    ...item,
+    reminders: reminders
+      .filter((reminder) => reminder.status !== "CANCELLED")
+      .sort((a, b) => a.remindAt.getTime() - b.remindAt.getTime())
+      .map(({ id, type, remindAt, status }) => ({ id, type, remindAt, status })),
+    claims,
+  };
 }

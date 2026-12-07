@@ -72,6 +72,7 @@ export function updateItemFields(
 type ListItemsCriteria = {
   userId: string;
   status?: ItemStatus;
+  search?: string;
   expiringFrom?: Date;
   expiringTo?: Date;
   limit: number;
@@ -79,7 +80,7 @@ type ListItemsCriteria = {
 };
 
 export function listItemsForUser(
-  { userId, status, expiringFrom, expiringTo, limit, cursor }: ListItemsCriteria,
+  { userId, status, search, expiringFrom, expiringTo, limit, cursor }: ListItemsCriteria,
   db: DbClient = prisma,
 ) {
   const expiringRange = expiringFrom && expiringTo ? { gte: expiringFrom, lte: expiringTo } : null;
@@ -88,8 +89,18 @@ export function listItemsForUser(
     where: {
       userId,
       status: status ?? { not: ItemStatus.ARCHIVED },
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: "insensitive" } },
+              { brand: { contains: search, mode: "insensitive" } },
+              { model: { contains: search, mode: "insensitive" } },
+              { merchant: { contains: search, mode: "insensitive" } },
+            ],
+          }
+        : {}),
       ...(expiringRange
-        ? { OR: [{ warrantyEndsAt: expiringRange }, { returnDeadline: expiringRange }] }
+        ? { AND: [{ OR: [{ warrantyEndsAt: expiringRange }, { returnDeadline: expiringRange }] }] }
         : {}),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

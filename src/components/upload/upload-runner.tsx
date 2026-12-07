@@ -93,6 +93,7 @@ export function UploadRunner() {
     if (hadActive.current) {
       hadActive.current = false;
       void queryClient.invalidateQueries({ queryKey: queryKeys.documents.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.items.all });
       router.refresh();
     }
   }, [queue, queryClient, router]);

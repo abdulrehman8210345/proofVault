@@ -178,3 +178,11 @@ export function listClaimDocuments(userId: string, claimId: string, db: DbClient
     select: { id: true, kind: true, originalFilename: true, sizeBytes: true, storageKey: true },
   });
 }
+
+export function listClaimsForItem(userId: string, itemId: string, db: DbClient = prisma) {
+  return db.claim.findMany({
+    where: { userId, itemId },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, type: true, status: true, createdAt: true },
+  });
+}
