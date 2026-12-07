@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, FileText, MessageSquare, Pencil, TriangleAlert } from "lucide-react";
+import { Archive, ArrowLeft, FileText, MessageSquare, Pencil, Scale, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -135,6 +135,14 @@ export function ItemDetailView({ itemId }: { itemId: string }) {
               <MessageSquare aria-hidden />
               Ask about this item
             </Button>
+            {archived ? null : (
+              <Button asChild className="h-10 rounded-full px-5">
+                <Link href={`/claims/new?itemId=${itemId}`}>
+                  <Scale aria-hidden />
+                  Start claim
+                </Link>
+              </Button>
+            )}
             <ReportDownloadButton itemId={itemId} label="Evidence report" />
             <Button variant="outline" className="h-10 rounded-full px-5" onClick={() => setEditing(true)}>
               <Pencil aria-hidden />

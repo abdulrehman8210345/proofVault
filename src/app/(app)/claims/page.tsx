@@ -1,7 +1,12 @@
-import { Scale } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
 
-import { ComingSoon } from "@/components/app/coming-soon";
+import { ClaimsView } from "@/components/claims/claims-view";
+import { PageHeader } from "@/components/layout/page-header";
+import { ListSkeleton } from "@/components/shared/skeletons";
+import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Claims",
@@ -9,16 +14,23 @@ export const metadata: Metadata = {
 
 export default function ClaimsPage() {
   return (
-    <ComingSoon
-      title="Claims"
-      description="Claim letters you review and approve before anything is sent."
-      icon={Scale}
-      features={[
-        "Start a warranty, return or deposit claim",
-        "See the eligibility check and answer any question it asks",
-        "Edit the draft and keep every revision",
-        "Approve once, and the letter is sent a single time",
-      ]}
-    />
+    <>
+      <PageHeader
+        eyebrow="Claims"
+        title="Your claims"
+        description="Claim letters you review and approve before anything is sent."
+        actions={
+          <Button asChild className="h-10 rounded-full px-5">
+            <Link href="/claims/new">
+              <Plus aria-hidden />
+              Start a claim
+            </Link>
+          </Button>
+        }
+      />
+      <Suspense fallback={<ListSkeleton rows={4} />}>
+        <ClaimsView />
+      </Suspense>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ClaimType } from "@/generated/prisma/enums";
+import { ClaimStatus, ClaimType } from "@/generated/prisma/enums";
 import { MAX_CLARIFICATION_ANSWER_CHARACTERS, MAX_LETTER_BODY_CHARACTERS } from "@/lib/constants";
 
 export const MIN_ISSUE_DESCRIPTION_CHARACTERS = 10;
@@ -51,3 +51,24 @@ export const editDraftSchema = z.object({
 
 export type DecideClaimInput = z.infer<typeof decideClaimSchema>;
 export type EditDraftInput = z.infer<typeof editDraftSchema>;
+
+export const listClaimsQuerySchema = z.object({
+  status: z.enum(ClaimStatus).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().min(1).optional(),
+});
+
+export const clarifyBodySchema = z.object({
+  answer: submitClarificationSchema.shape.answer,
+});
+
+export const decisionBodySchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  recipientEmail: z.email().optional(),
+});
+
+export const editBodySchema = z.object({
+  body: editDraftSchema.shape.body,
+});
+
+export type ListClaimsQuery = z.infer<typeof listClaimsQuerySchema>;
