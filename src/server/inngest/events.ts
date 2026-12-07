@@ -59,3 +59,12 @@ export const comparisonRequestedSchema = z.object({
 export const comparisonRequested = eventType("comparison/requested", {
   schema: comparisonRequestedSchema,
 });
+
+export const emailReceivedSchema = z.object({
+  inboundEmailId: z.string().min(1),
+  userId: z.string().min(1),
+});
+
+export const emailReceived = eventType("email/received", {
+  schema: emailReceivedSchema,
+});

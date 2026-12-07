@@ -68,3 +68,7 @@ export const DISPUTE_PACK_BONUS = {
   cases: 1,
   claimDrafts: 1,
 } as const;
+
+export const MAX_INBOUND_EMAIL_BYTES = 25 * 1024 * 1024;
+export const MAX_INBOUND_EMAILS_PER_DAY = 50;
+export const INBOUND_SIGNATURE_TOLERANCE_MS = 5 * 60 * 1000;

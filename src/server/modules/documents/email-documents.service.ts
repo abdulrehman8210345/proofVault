@@ -52,6 +52,7 @@ async function saveAttachments(parent: Document, attachments: EmlAttachment[]): 
         caseId: parent.caseId,
         roomId: parent.roomId,
         parentDocumentId: parent.id,
+        inboundEmailId: parent.inboundEmailId,
         kind: DocumentKind.OTHER,
         originalFilename: attachment.filename,
         mimeType: attachment.mimeType,

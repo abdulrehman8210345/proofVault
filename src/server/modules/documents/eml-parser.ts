@@ -61,3 +61,21 @@ export async function parseEml(bytes: Uint8Array): Promise<ParsedEml> {
       .slice(0, MAX_FILES_PER_BATCH),
   };
 }
+
+export type EmlSummary = {
+  from: string;
+  subject: string;
+  attachmentCount: number;
+};
+
+const MAX_SUMMARY_FIELD_LENGTH = 300;
+
+export async function readEmlSummary(bytes: Uint8Array): Promise<EmlSummary> {
+  const email = await simpleParser(Buffer.from(bytes));
+
+  return {
+    from: (email.from?.text ?? "").slice(0, MAX_SUMMARY_FIELD_LENGTH),
+    subject: (email.subject ?? "").slice(0, MAX_SUMMARY_FIELD_LENGTH),
+    attachmentCount: email.attachments.length,
+  };
+}
