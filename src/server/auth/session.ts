@@ -1,5 +1,6 @@
 import "server-only";
 
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
@@ -39,6 +40,7 @@ export async function requireUser() {
 }
 
 export async function requireUserOrRedirect() {
+  await connection();
   const user = await getOptionalUser();
   if (!user) redirect(SIGN_IN_PATH);
   return user;

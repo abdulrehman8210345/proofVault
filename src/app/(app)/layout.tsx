@@ -10,13 +10,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="bg-background">
         <Topbar />
-        <div className="flex-1 p-4 md:p-6">
+        <main className="mx-auto w-full max-w-[1240px] flex-1 p-4 md:p-8">
           <Suspense fallback={<PageSkeleton />}>
             <SessionGate>{children}</SessionGate>
           </Suspense>
-        </div>
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );

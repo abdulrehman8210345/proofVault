@@ -1,4 +1,4 @@
-import { LogOut, Settings } from "lucide-react";
+import { CreditCard, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -28,29 +28,36 @@ export async function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="rounded-full outline-none ring-offset-background transition hover:ring-2 hover:ring-primary/60 focus-visible:ring-2 focus-visible:ring-primary"
+        className="rounded-full outline-none ring-2 ring-transparent transition hover:ring-lime focus-visible:ring-teal/50 data-[state=open]:ring-lime"
         aria-label="Open user menu"
       >
         <Avatar className="size-9">
-          {user.image ? <AvatarImage src={user.image} alt="" /> : null}
+          {user.image ? <AvatarImage src={user.image} alt="" referrerPolicy="no-referrer" /> : null}
           <AvatarFallback className="bg-primary font-semibold text-primary-foreground">
             {getInitials(user.name, user.email)}
           </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60 p-1.5">
+      <DropdownMenuContent align="end" className="w-64 rounded-xl p-1.5">
         <DropdownMenuLabel className="font-normal">
           <p className="truncate text-sm font-medium">{user.name ?? "Account"}</p>
           <p className="truncate text-xs text-muted-foreground">{user.email}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="cursor-pointer">
+        <DropdownMenuItem asChild className="cursor-pointer rounded-lg">
           <Link href="/settings">
             <Settings className="size-4" />
             Settings
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild className="cursor-pointer">
+        <DropdownMenuItem asChild className="cursor-pointer rounded-lg">
+          <Link href="/billing">
+            <CreditCard className="size-4" />
+            Billing
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className="cursor-pointer rounded-lg">
           <form action={signOutAction}>
             <button type="submit" className="flex w-full items-center gap-2 text-left">
               <LogOut className="size-4" />

@@ -14,6 +14,7 @@ export const PROTECTED_PATH_PREFIXES = [
   "/reminders",
   "/billing",
   "/settings",
+  "/account-deletion",
 ] as const;
 
 export const LIFETIME_PERIOD_KEY = "lifetime";
