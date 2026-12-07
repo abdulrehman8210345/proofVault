@@ -4,6 +4,7 @@ import { DM_Sans, Geist_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import "@/env";
 
+import { AppProviders } from "@/components/providers/app-providers";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -39,7 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${dmSans.variable} ${playfair.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
-        <TooltipProvider>{children}</TooltipProvider>
+        <AppProviders>
+          <TooltipProvider>{children}</TooltipProvider>
+        </AppProviders>
         <Toaster richColors closeButton />
       </body>
     </html>
