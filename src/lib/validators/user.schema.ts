@@ -1,0 +1,27 @@
+import { z } from "zod";
+
+import { MAX_DISPLAY_NAME_CHARACTERS } from "@/lib/constants";
+
+function isValidTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(MAX_DISPLAY_NAME_CHARACTERS),
+    timezone: z.string().refine(isValidTimeZone, "Unknown time zone."),
+    emailRemindersEnabled: z.boolean(),
+  })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, "Nothing to update.");
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const evidenceReportQuerySchema = z
+  .object({ caseId: z.string().min(1).optional(), itemId: z.string().min(1).optional() })
+  .refine((value) => Boolean(value.caseId) !== Boolean(value.itemId), "Provide either caseId or itemId.");

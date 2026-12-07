@@ -33,6 +33,10 @@ export function findItemsForUser(userId: string, itemIds: string[], db: DbClient
   return db.item.findMany({ where: { userId, id: { in: itemIds } } });
 }
 
+export function findActiveItemsForUser(userId: string, db: DbClient = prisma) {
+  return db.item.findMany({ where: { userId, status: ItemStatus.ACTIVE } });
+}
+
 type MatchCriteria = {
   userId: string;
   merchant: string;

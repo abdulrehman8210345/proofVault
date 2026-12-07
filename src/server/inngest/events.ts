@@ -68,3 +68,29 @@ export const emailReceivedSchema = z.object({
 export const emailReceived = eventType("email/received", {
   schema: emailReceivedSchema,
 });
+
+export const userExportRequestedSchema = z.object({
+  userId: z.string().min(1),
+  exportId: z.string().min(1),
+});
+
+export const userExportRequested = eventType("user/export-requested", {
+  schema: userExportRequestedSchema,
+});
+
+export const userDeletionRequestedSchema = z.object({
+  userId: z.string().min(1),
+  requestedAt: z.string().min(1),
+});
+
+export const userDeletionRequested = eventType("user/deletion-requested", {
+  schema: userDeletionRequestedSchema,
+});
+
+export const evidenceVerifyRequestedSchema = z.object({
+  userId: z.string().min(1),
+});
+
+export const evidenceVerifyRequested = eventType("evidence/verify-requested", {
+  schema: evidenceVerifyRequestedSchema,
+});

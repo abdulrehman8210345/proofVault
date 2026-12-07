@@ -7,7 +7,7 @@ import { prisma } from "@/server/db/client";
 import { withTransaction, type DbClient } from "@/server/db/transaction";
 import { NotFoundError } from "@/server/errors";
 import type { ReminderKind } from "@/server/integrations/email/templates/reminder";
-import { findItemsForUser } from "@/server/modules/items/items.repository";
+import { findActiveItemsForUser, findItemsForUser } from "@/server/modules/items/items.repository";
 
 import {
   cancelPendingReminders,
@@ -44,7 +44,11 @@ export type PrepareReminderResult =
 
 export type ScheduledItem = SchedulableItem & { userId: string };
 
-async function syncReminders(item: ScheduledItem, db: DbClient): Promise<void> {
+async function syncReminders(
+  item: ScheduledItem,
+  db: DbClient,
+  reviveCancelled = false,
+): Promise<void> {
   const planned = planReminders(item);
   const existing = await findRemindersForItem(item.userId, item.id, db);
   const existingByKey = new Map(existing.map((reminder) => [reminder.dedupeKey, reminder]));
@@ -56,6 +60,16 @@ async function syncReminders(item: ScheduledItem, db: DbClient): Promise<void> {
     const dateChanged = current && current.remindAt.getTime() !== reminder.remindAt.getTime();
     return current && dateChanged ? [{ id: current.id, remindAt: reminder.remindAt }] : [];
   });
+  const movedIds = new Set(toMove.map((reminder) => reminder.id));
+  const toRevive = reviveCancelled
+    ? planned.flatMap((reminder) => {
+        const current = existingByKey.get(reminder.dedupeKey);
+        const isCancelled = current?.status === ReminderStatus.CANCELLED;
+        return current && isCancelled && !movedIds.has(current.id)
+          ? [{ id: current.id, remindAt: reminder.remindAt }]
+          : [];
+      })
+    : [];
   const staleIds = existing
     .filter((reminder) => reminder.status === ReminderStatus.PENDING)
     .filter((reminder) => !plannedKeys.has(reminder.dedupeKey))
@@ -65,7 +79,7 @@ async function syncReminders(item: ScheduledItem, db: DbClient): Promise<void> {
     toCreate.map((reminder) => ({ ...reminder, userId: item.userId, itemId: item.id })),
     db,
   );
-  for (const { id, remindAt } of toMove) await moveReminder(id, remindAt, db);
+  for (const { id, remindAt } of [...toMove, ...toRevive]) await moveReminder(id, remindAt, db);
   if (staleIds.length > 0) await cancelPendingReminders({ id: { in: staleIds } }, db);
 }
 
@@ -85,6 +99,13 @@ export async function scheduleRemindersForItems(
   });
 
   return { scheduledItemCount: items.length };
+}
+
+export async function rescheduleRemindersForUser(userId: string): Promise<void> {
+  const items = await findActiveItemsForUser(userId);
+  await withTransaction(async (tx) => {
+    for (const item of items) await syncReminders(item, tx, true);
+  });
 }
 
 export async function cancelForItem(userId: string, itemId: string, db?: DbClient) {

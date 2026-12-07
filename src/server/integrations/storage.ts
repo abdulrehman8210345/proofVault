@@ -1,16 +1,18 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { Readable } from "node:stream";
+import { Readable, type PassThrough } from "node:stream";
 
 import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { env } from "@/env";
@@ -75,12 +77,14 @@ type CreateDownloadUrlParams = {
   key: string;
   filename: string;
   inline: boolean;
+  expiresInSeconds?: number;
 };
 
 export async function createDownloadUrl({
   key,
   filename,
   inline,
+  expiresInSeconds = DOWNLOAD_URL_TTL_SECONDS,
 }: CreateDownloadUrlParams): Promise<string> {
   const disposition = inline ? "inline" : "attachment";
 
@@ -90,7 +94,7 @@ export async function createDownloadUrl({
     ResponseContentDisposition: `${disposition}; filename="${sanitizeFilename(filename)}"`,
   });
 
-  return getSignedUrl(s3, command, { expiresIn: DOWNLOAD_URL_TTL_SECONDS });
+  return getSignedUrl(s3, command, { expiresIn: expiresInSeconds });
 }
 
 export type StoredObjectInfo = {
@@ -123,7 +127,7 @@ export async function headObject(key: string): Promise<StoredObjectInfo | null> 
   }
 }
 
-async function getObjectStream(key: string): Promise<Readable> {
+export async function getObjectStream(key: string): Promise<Readable> {
   let body: unknown;
 
   try {
@@ -185,6 +189,42 @@ export async function deleteObject(key: string): Promise<void> {
     await s3.send(new DeleteObjectCommand({ Bucket: env.STORAGE_BUCKET, Key: key }));
   } catch (error) {
     logger.error({ err: error, event: "storage.delete_failed" }, "Storage delete request failed");
+    throw new ProviderError();
+  }
+}
+
+export async function listObjectKeys(prefix: string, limit = 1000): Promise<string[]> {
+  try {
+    const response = await s3.send(
+      new ListObjectsV2Command({ Bucket: env.STORAGE_BUCKET, Prefix: prefix, MaxKeys: limit }),
+    );
+    return (response.Contents ?? []).flatMap((object) => (object.Key ? [object.Key] : []));
+  } catch (error) {
+    logger.error({ err: error, event: "storage.list_failed" }, "Storage list request failed");
+    throw new ProviderError();
+  }
+}
+
+export async function deleteObjectsByPrefix(prefix: string): Promise<number> {
+  let deleted = 0;
+
+  while (true) {
+    const keys = await listObjectKeys(prefix);
+    if (keys.length === 0) return deleted;
+
+    for (const key of keys) await deleteObject(key);
+    deleted += keys.length;
+  }
+}
+
+export async function uploadStream(key: string, body: PassThrough, contentType: string): Promise<void> {
+  try {
+    await new Upload({
+      client: s3,
+      params: { Bucket: env.STORAGE_BUCKET, Key: key, Body: body, ContentType: contentType },
+    }).done();
+  } catch (error) {
+    logger.error({ err: error, event: "storage.stream_upload_failed" }, "Storage stream upload failed");
     throw new ProviderError();
   }
 }
