@@ -4,7 +4,7 @@ import { HumanMessage, type BaseMessage } from "@langchain/core/messages";
 
 import { env } from "@/env";
 import { AiProvider, AiRunKind } from "@/generated/prisma/enums";
-import { AI_CALL_TIMEOUT_MS } from "@/lib/constants";
+import { AI_CALL_TIMEOUT_MS, GROQ_VISION_MAX_OUTPUT_TOKENS } from "@/lib/constants";
 import { ProviderError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
 
@@ -14,7 +14,6 @@ import { buildOcrPrompt, PROMPT_VERSION } from "../prompts/ocr-document.prompt";
 
 const logger = createLogger({ module: "vision-ocr" });
 
-const GROQ_VISION_MAX_OUTPUT_TOKENS = 900;
 const GROQ_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 type VisionOcrParams = {

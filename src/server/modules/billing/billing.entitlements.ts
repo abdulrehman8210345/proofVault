@@ -15,6 +15,7 @@ export type Entitlements = {
   aiQuestions: { usedToday: number; limit: number };
   claimDrafts: { freeUsed: number; freeLimit: number; credits: number };
   cases: { used: number; limit: number };
+  comparisons: { roomsUsed: number; roomsLimit: number | null };
 };
 
 export function currentDayKey(now: Date = new Date()): string {
@@ -38,7 +39,7 @@ export async function getAiQuestionLimit(userId: string): Promise<number> {
 }
 
 export async function getEntitlements(userId: string): Promise<Entitlements> {
-  const [hasPack, documentLimit, aiLimit, documentsUsed, questionsToday, draftsUsed, claimCredits, casesUsed, caseLimit] =
+  const [hasPack, documentLimit, aiLimit, documentsUsed, questionsToday, draftsUsed, claimCredits, casesUsed, caseLimit, roomsCompared] =
     await Promise.all([
       hasPaidDisputePack(userId),
       getDocumentLimit(userId),
@@ -49,6 +50,7 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
       getCreditBalance(userId, CreditType.CLAIM),
       countCasesForUser(userId),
       getCaseLimit(userId),
+      getUsageCount(userId, UsageMetric.COMPARISONS, LIFETIME_PERIOD_KEY),
     ]);
 
   return {
@@ -61,5 +63,9 @@ export async function getEntitlements(userId: string): Promise<Entitlements> {
       credits: Math.max(claimCredits, 0),
     },
     cases: { used: casesUsed, limit: caseLimit },
+    comparisons: {
+      roomsUsed: roomsCompared,
+      roomsLimit: hasPack ? null : FREE_PLAN_LIMITS.comparisonRooms,
+    },
   };
 }

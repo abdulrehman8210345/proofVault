@@ -3,7 +3,10 @@ import "server-only";
 import exifr from "exifr";
 import sharp from "sharp";
 
+import { COMPARISON_IMAGE_MAX_EDGE } from "@/lib/constants";
+
 const THUMBNAIL_MAX_EDGE = 480;
+const COMPARISON_JPEG_QUALITY = 80;
 const THUMBNAIL_QUALITY = 75;
 const EARLIEST_PLAUSIBLE_YEAR = 1990;
 const MILLISECONDS_PER_DAY = 86_400_000;
@@ -37,5 +40,18 @@ export function createThumbnail(bytes: Uint8Array): Promise<Buffer> {
     .rotate()
     .resize({ width: THUMBNAIL_MAX_EDGE, height: THUMBNAIL_MAX_EDGE, fit: "inside", withoutEnlargement: true })
     .webp({ quality: THUMBNAIL_QUALITY })
+    .toBuffer();
+}
+
+export function createComparisonImage(bytes: Uint8Array): Promise<Buffer> {
+  return sharp(bytes)
+    .rotate()
+    .resize({
+      width: COMPARISON_IMAGE_MAX_EDGE,
+      height: COMPARISON_IMAGE_MAX_EDGE,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .jpeg({ quality: COMPARISON_JPEG_QUALITY })
     .toBuffer();
 }

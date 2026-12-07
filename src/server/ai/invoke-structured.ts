@@ -1,25 +1,31 @@
 import "server-only";
 
-import { isAIMessage, type BaseMessage } from "@langchain/core/messages";
+import { HumanMessage, isAIMessage, type BaseMessage } from "@langchain/core/messages";
 import type { Runnable } from "@langchain/core/runnables";
 import { z } from "zod";
 
 import { env } from "@/env";
 import { AiProvider, type AiRunKind } from "@/generated/prisma/enums";
-import { AI_CALL_TIMEOUT_MS } from "@/lib/constants";
+import { AI_CALL_TIMEOUT_MS, GROQ_VISION_MAX_OUTPUT_TOKENS } from "@/lib/constants";
 import { createLogger } from "@/server/logger";
 
 import { trackAiRun, usageFromMessage, type AiRunSubject } from "./ai-runs";
-import { getFastModel, getGroqFallbackModel, getReasoningModel } from "./models";
+import {
+  getFastModel,
+  getGroqFallbackModel,
+  getGroqVisionFallbackModel,
+  getReasoningModel,
+  getVisionModel,
+} from "./models";
 
 const logger = createLogger({ module: "invoke-structured" });
 
-const GROQ_ATTEMPTS = 2;
-const MAX_RATE_LIMIT_WAIT_MS = 10_000;
+const DEFAULT_GROQ_ATTEMPTS = 2;
+const DEFAULT_MAX_RATE_LIMIT_WAIT_MS = 10_000;
 const RATE_LIMIT_PADDING_MS = 250;
 const RETRY_HINT_PATTERN = /try again in ([\d.]+)(ms|s)\b/i;
 
-type ModelTier = "reasoning" | "fast";
+type ModelTier = "reasoning" | "fast" | "vision";
 
 type StructuredRunnable = Runnable<BaseMessage[], { raw: BaseMessage; parsed: unknown }>;
 
@@ -27,6 +33,7 @@ type ProviderAttempt = {
   provider: AiProvider;
   model: string;
   runnable: StructuredRunnable;
+  extraMessages?: BaseMessage[];
 };
 
 type InvokeStructuredParams<TSchema extends z.ZodObject> = {
@@ -38,14 +45,17 @@ type InvokeStructuredParams<TSchema extends z.ZodObject> = {
   promptVersion: string;
   subject: AiRunSubject;
   timeoutMs?: number;
+  onModel?: (model: string) => void;
+  maxRateLimitWaitMs?: number;
+  groqAttempts?: number;
 };
 
-function rateLimitWaitMs(error: unknown): number {
+function rateLimitWaitMs(error: unknown, maxWaitMs: number): number {
   const match = RETRY_HINT_PATTERN.exec(error instanceof Error ? error.message : "");
   if (!match) return 0;
 
   const hintMs = Number(match[1]) * (match[2].toLowerCase() === "ms" ? 1 : 1000);
-  return Math.min(Math.ceil(hintMs) + RATE_LIMIT_PADDING_MS, MAX_RATE_LIMIT_WAIT_MS);
+  return Math.min(Math.ceil(hintMs) + RATE_LIMIT_PADDING_MS, maxWaitMs);
 }
 
 function sleep(milliseconds: number): Promise<void> {
@@ -75,32 +85,55 @@ function readStructuredPayload(raw: BaseMessage, parsed: unknown): unknown {
   }
 }
 
+function modelsFor(tier: ModelTier) {
+  if (tier === "vision") {
+    return {
+      gemini: getVisionModel(),
+      geminiName: env.GEMINI_VISION_MODEL,
+      groq: getGroqVisionFallbackModel({ maxOutputTokens: GROQ_VISION_MAX_OUTPUT_TOKENS }),
+      groqName: env.GROQ_VISION_MODEL,
+    };
+  }
+
+  return {
+    gemini: tier === "reasoning" ? getReasoningModel() : getFastModel(),
+    geminiName: tier === "reasoning" ? env.GEMINI_CHAT_MODEL : env.GEMINI_FAST_MODEL,
+    groq: getGroqFallbackModel(),
+    groqName: env.GROQ_MODEL,
+  };
+}
+
 function buildAttempts(
   tier: ModelTier,
   schema: z.ZodObject,
   schemaName: string,
+  groqAttempts: number,
 ): ProviderAttempt[] {
   const options = { name: schemaName, includeRaw: true } as const;
   const modelSchema = z.toJSONSchema(schema);
-  const isReasoning = tier === "reasoning";
+  const { gemini, geminiName, groq, groqName } = modelsFor(tier);
 
   const attempts: ProviderAttempt[] = [
     {
       provider: AiProvider.GEMINI,
-      model: isReasoning ? env.GEMINI_CHAT_MODEL : env.GEMINI_FAST_MODEL,
-      runnable: (isReasoning ? getReasoningModel() : getFastModel()).withStructuredOutput(
-        modelSchema,
-        options,
-      ) as StructuredRunnable,
+      model: geminiName,
+      runnable: gemini.withStructuredOutput(modelSchema, options) as StructuredRunnable,
     },
   ];
 
-  const groqModel = getGroqFallbackModel();
-  if (groqModel) {
-    const groqRunnable = groqModel.withStructuredOutput(modelSchema, options) as StructuredRunnable;
+  if (groq) {
+    const usesJsonMode = tier === "vision";
+    const groqRunnable = groq.withStructuredOutput(
+      modelSchema,
+      usesJsonMode ? { ...options, method: "jsonMode" } : options,
+    ) as StructuredRunnable;
+    const extraMessages = usesJsonMode
+      ? [new HumanMessage(`Reply with only a JSON object that matches this JSON Schema:
+${JSON.stringify(modelSchema)}`)]
+      : undefined;
 
-    for (let attempt = 0; attempt < GROQ_ATTEMPTS; attempt += 1) {
-      attempts.push({ provider: AiProvider.GROQ, model: env.GROQ_MODEL, runnable: groqRunnable });
+    for (let attempt = 0; attempt < groqAttempts; attempt += 1) {
+      attempts.push({ provider: AiProvider.GROQ, model: groqName, runnable: groqRunnable, extraMessages });
     }
   }
 
@@ -119,10 +152,13 @@ export async function invokeStructured<TSchema extends z.ZodObject>(
     promptVersion,
     subject,
     timeoutMs = AI_CALL_TIMEOUT_MS,
+    onModel,
+    maxRateLimitWaitMs = DEFAULT_MAX_RATE_LIMIT_WAIT_MS,
+    groqAttempts = DEFAULT_GROQ_ATTEMPTS,
   } = params;
   let lastError: unknown;
 
-  const attempts = buildAttempts(tier, schema, schemaName);
+  const attempts = buildAttempts(tier, schema, schemaName, groqAttempts);
 
   for (const [index, attempt] of attempts.entries()) {
     try {
@@ -135,14 +171,14 @@ export async function invokeStructured<TSchema extends z.ZodObject>(
           promptVersion,
         },
         async () => {
-          const { raw, parsed } = await attempt.runnable.invoke(messages, {
+          const { raw, parsed } = await attempt.runnable.invoke([...messages, ...(attempt.extraMessages ?? [])], {
             timeout: timeoutMs,
           });
 
-          return {
-            result: schema.parse(stripNulls(readStructuredPayload(raw, parsed))) as z.output<TSchema>,
-            usage: usageFromMessage(raw),
-          };
+          const result = schema.parse(stripNulls(readStructuredPayload(raw, parsed))) as z.output<TSchema>;
+          onModel?.(attempt.model);
+
+          return { result, usage: usageFromMessage(raw) };
         },
       );
     } catch (error) {
@@ -153,7 +189,7 @@ export async function invokeStructured<TSchema extends z.ZodObject>(
       );
 
       const hasNextAttempt = index < attempts.length - 1;
-      if (hasNextAttempt) await sleep(rateLimitWaitMs(error));
+      if (hasNextAttempt) await sleep(rateLimitWaitMs(error, maxRateLimitWaitMs));
     }
   }
 

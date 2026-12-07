@@ -65,3 +65,17 @@ export type CreateCaseInput = z.infer<typeof createCaseSchema>;
 export type UpdateCaseInput = z.infer<typeof updateCaseSchema>;
 export type AddRoomInput = z.infer<typeof addRoomSchema>;
 export type AssignPhotoInput = z.infer<typeof assignPhotoSchema>;
+
+export const requestComparisonSchema = z.object({
+  caseId: z.string().min(1),
+  roomIds: z.array(z.string().min(1)).min(1).max(30),
+});
+
+export const decideFindingSchema = z.object({
+  findingId: z.string().min(1),
+  decision: z.enum(["CONFIRMED", "REJECTED"]),
+  note: z.string().trim().max(1000).optional(),
+});
+
+export type RequestComparisonInput = z.infer<typeof requestComparisonSchema>;
+export type DecideFindingInput = z.infer<typeof decideFindingSchema>;

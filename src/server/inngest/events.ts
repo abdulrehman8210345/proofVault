@@ -49,3 +49,13 @@ export const claimApprovedSchema = z.object({
 export const claimApproved = eventType("claim/approved", {
   schema: claimApprovedSchema,
 });
+
+export const comparisonRequestedSchema = z.object({
+  caseId: z.string().min(1),
+  userId: z.string().min(1),
+  comparisonIds: z.array(z.string().min(1)).min(1),
+});
+
+export const comparisonRequested = eventType("comparison/requested", {
+  schema: comparisonRequestedSchema,
+});
