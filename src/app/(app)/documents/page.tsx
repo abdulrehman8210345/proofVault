@@ -1,7 +1,10 @@
-import { FileText } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { ComingSoon } from "@/components/app/coming-soon";
+import { DocumentsView } from "@/components/documents/documents-view";
+import { PageHeader } from "@/components/layout/page-header";
+import { UploadButton } from "@/components/upload/upload-button";
+import { ListSkeleton } from "@/components/shared/skeletons";
 
 export const metadata: Metadata = {
   title: "Documents",
@@ -9,16 +12,16 @@ export const metadata: Metadata = {
 
 export default function DocumentsPage() {
   return (
-    <ComingSoon
-      title="Documents"
-      description="Everything you have uploaded, in one place."
-      icon={FileText}
-      features={[
-        "Drag and drop files, or take a photo on your phone",
-        "Watch each file get read, with live status",
-        "Open a document to check and fix what was extracted",
-        "Verify a file's fingerprint or delete it",
-      ]}
-    />
+    <>
+      <PageHeader
+        eyebrow="Vault"
+        title="Documents"
+        description="Everything you have uploaded, with live status as each file is read."
+        actions={<UploadButton label="Upload documents" className="h-10 rounded-full px-5" />}
+      />
+      <Suspense fallback={<ListSkeleton rows={6} />}>
+        <DocumentsView />
+      </Suspense>
+    </>
   );
 }

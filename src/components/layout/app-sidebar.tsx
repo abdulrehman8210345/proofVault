@@ -12,6 +12,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
+import { Skeleton } from "@/components/ui/skeleton";
+
 import { SidebarNav } from "./sidebar-nav";
 import { SidebarUsage } from "./sidebar-usage";
 
@@ -33,7 +35,9 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent className="py-2">
-        <SidebarNav />
+        <Suspense fallback={<Skeleton className="m-2 h-40" />}>
+          <SidebarNav />
+        </Suspense>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-2">
         <Suspense fallback={null}>

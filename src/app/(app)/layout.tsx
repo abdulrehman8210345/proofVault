@@ -4,6 +4,8 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { SessionGate } from "@/components/layout/session-gate";
 import { Topbar } from "@/components/layout/topbar";
+import { UploadRunner } from "@/components/upload/upload-runner";
+import { UploadSheet } from "@/components/upload/upload-sheet";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -18,6 +20,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </Suspense>
         </main>
       </SidebarInset>
+      <UploadRunner />
+      <UploadSheet />
     </SidebarProvider>
   );
 }

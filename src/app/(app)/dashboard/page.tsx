@@ -1,4 +1,5 @@
-import { CalendarClock, FileText, MessageSquare, Scale, Upload, Vault } from "lucide-react";
+import { UploadButton } from "@/components/upload/upload-button";
+import { CalendarClock, FileText, MessageSquare, Scale, Vault } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -59,12 +60,7 @@ export default async function DashboardPage() {
                 Ask a question
               </Link>
             </Button>
-            <Button asChild className="h-10 rounded-full px-4">
-              <Link href="/documents">
-                <Upload aria-hidden />
-                Upload a document
-              </Link>
-            </Button>
+            <UploadButton label="Upload a document" className="h-10 rounded-full px-4" />
           </>
         }
       />

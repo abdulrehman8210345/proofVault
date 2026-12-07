@@ -16,6 +16,7 @@ import { NotFoundError } from "@/server/errors";
 import {
   attachDocumentToItem,
   findDocumentForUser,
+  markItemDocumentsReviewed,
 } from "@/server/modules/documents/documents.repository";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
 import { cancelForItem, scheduleForItem } from "@/server/modules/reminders/reminders.service";
@@ -252,6 +253,7 @@ export function updateItem(userId: string, input: UpdateItemInput) {
     );
 
     await scheduleForItem(updated, tx);
+    if (confirmReviewed) await markItemDocumentsReviewed(userId, itemId, tx);
 
     if (changedFields.length > 0) {
       await appendEvent(

@@ -298,3 +298,111 @@ export function findAbandonedUploads(olderThan: Date, limit: number) {
     select: { id: true, userId: true, storageKey: true, source: true, sha256: true },
   });
 }
+
+const documentListSelect = {
+  id: true,
+  kind: true,
+  source: true,
+  status: true,
+  originalFilename: true,
+  mimeType: true,
+  sizeBytes: true,
+  thumbnailKey: true,
+  errorMessage: true,
+  createdAt: true,
+  item: { select: { id: true, name: true } },
+} satisfies Prisma.DocumentSelect;
+
+export function listDocumentsForUser(params: {
+  userId: string;
+  status?: DocumentStatus;
+  kind?: DocumentKind;
+  itemId?: string;
+  caseId?: string;
+  search?: string;
+  limit: number;
+  cursor?: string;
+}) {
+  const { userId, status, kind, itemId, caseId, search, limit, cursor } = params;
+
+  return prisma.document.findMany({
+    where: {
+      userId,
+      deletedAt: null,
+      parentDocumentId: null,
+      status: status ?? { not: DocumentStatus.DELETED },
+      ...(kind ? { kind } : {}),
+      ...(itemId ? { itemId } : {}),
+      ...(caseId ? { caseId } : {}),
+      ...(search ? { originalFilename: { contains: search, mode: "insensitive" } } : {}),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    select: documentListSelect,
+  });
+}
+
+export function findDocumentDetailForUser(userId: string, documentId: string) {
+  return prisma.document.findFirst({
+    where: { id: documentId, userId, deletedAt: null },
+    select: {
+      ...documentListSelect,
+      sha256: true,
+      hashVerifiedAt: true,
+      pageCount: true,
+      capturedAt: true,
+      extractedText: true,
+      extraction: true,
+      classificationConfidence: true,
+      parentDocumentId: true,
+      updatedAt: true,
+      item: {
+        select: {
+          id: true,
+          name: true,
+          brand: true,
+          model: true,
+          serialNumber: true,
+          merchant: true,
+          purchaseDate: true,
+          priceMinor: true,
+          currency: true,
+          warrantyMonths: true,
+          warrantyEndsAt: true,
+          returnWindowDays: true,
+          returnDeadline: true,
+          notes: true,
+          needsReview: true,
+          fieldsConfidence: true,
+        },
+      },
+    },
+  });
+}
+
+export function listAttachmentSummaries(userId: string, parentDocumentId: string) {
+  return prisma.document.findMany({
+    where: { userId, parentDocumentId, deletedAt: null },
+    orderBy: { createdAt: "asc" },
+    select: documentListSelect,
+  });
+}
+
+export async function stampHashVerified(userId: string, documentId: string): Promise<void> {
+  await prisma.document.updateMany({
+    where: { id: documentId, userId },
+    data: { hashVerifiedAt: new Date() },
+  });
+}
+
+export async function markItemDocumentsReviewed(
+  userId: string,
+  itemId: string,
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.document.updateMany({
+    where: { userId, itemId, deletedAt: null, status: DocumentStatus.NEEDS_REVIEW },
+    data: { status: DocumentStatus.READY },
+  });
+}

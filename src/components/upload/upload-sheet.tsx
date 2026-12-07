@@ -1,0 +1,45 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { useUiStore } from "@/stores/ui-store";
+import { useUploadStore } from "@/stores/upload-store";
+
+import { UploadDropzone } from "./upload-dropzone";
+import { UploadQueueList } from "./upload-queue-list";
+
+export function UploadSheet() {
+  const open = useUiStore((state) => state.uploadSheetOpen);
+  const setOpen = useUiStore((state) => state.setUploadSheetOpen);
+  const hasDone = useUploadStore((state) => state.queue.some((entry) => entry.status === "done"));
+  const clearDone = useUploadStore((state) => state.clearDone);
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>Upload documents</SheetTitle>
+          <SheetDescription>
+            Receipts, warranties, manuals, leases and photos. Each file is fingerprinted on your device
+            before it is uploaded.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="space-y-4 px-4 pb-6">
+          <UploadDropzone compact />
+          <UploadQueueList />
+          {hasDone ? (
+            <Button variant="ghost" size="sm" onClick={clearDone}>
+              Clear finished
+            </Button>
+          ) : null}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
