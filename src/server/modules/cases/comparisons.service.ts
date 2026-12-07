@@ -20,6 +20,7 @@ import { comparisonRequested } from "@/server/inngest/events";
 import { createLogger } from "@/server/logger";
 import { hasPaidDisputePack } from "@/server/modules/billing/billing.repository";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
+import { enforceRateLimit } from "@/server/security/rate-limit";
 
 import { findCaseForUser, listRooms } from "./cases.repository";
 import {
@@ -78,6 +79,7 @@ export async function requestComparison(
   userId: string,
   { caseId, roomIds }: RequestComparisonInput,
 ): Promise<{ comparisonIds: string[] }> {
+  await enforceRateLimit(userId, "COMPARISON");
   const uniqueRoomIds = [...new Set(roomIds)];
 
   if (!(await findCaseForUser(userId, caseId))) throw new NotFoundError();

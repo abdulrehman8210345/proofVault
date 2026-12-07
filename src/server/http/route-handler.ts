@@ -3,7 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 
-import { AppError, ValidationError, type ErrorCode } from "@/server/errors";
+import { AppError, RateLimitError, ValidationError, type ErrorCode } from "@/server/errors";
 import { createCorrelationId, createLogger } from "@/server/logger";
 
 type ErrorBody = {
@@ -55,7 +55,11 @@ export function toErrorPayload(error: unknown): { status: number; error: ErrorBo
 
 function errorResponse(error: unknown): NextResponse<ErrorBody> {
   const { status, error: body } = toErrorPayload(error);
-  return NextResponse.json({ error: body }, { status });
+  const headers =
+    error instanceof RateLimitError && error.retryAfterSeconds
+      ? { "Retry-After": String(error.retryAfterSeconds) }
+      : undefined;
+  return NextResponse.json({ error: body }, { status, headers });
 }
 
 export function route<Args extends unknown[]>(handler: (...args: Args) => Promise<Response>) {

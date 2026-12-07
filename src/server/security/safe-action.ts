@@ -5,6 +5,7 @@ import { createSafeActionClient } from "next-safe-action";
 import { requireUser } from "@/server/auth/session";
 import { AppError, type ErrorCode } from "@/server/errors";
 import { createCorrelationId, createLogger } from "@/server/logger";
+import { enforceRateLimit } from "@/server/security/rate-limit";
 
 export type ActionServerError = {
   code: ErrorCode;
@@ -35,5 +36,6 @@ export const actionClient = createSafeActionClient({
 
 export const authActionClient = actionClient.use(async ({ next }) => {
   const user = await requireUser();
+  await enforceRateLimit(user.id, "MUTATION");
   return next({ ctx: { user } });
 });

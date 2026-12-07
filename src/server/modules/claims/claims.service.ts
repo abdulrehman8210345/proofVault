@@ -17,6 +17,7 @@ import { createLogger } from "@/server/logger";
 import { refundClaimAllowance, reserveClaimAllowance } from "@/server/modules/billing/billing.credits";
 import { findCaseForUser } from "@/server/modules/cases/cases.repository";
 import { countPendingFindings } from "@/server/modules/cases/comparisons.repository";
+import { enforceRateLimit } from "@/server/security/rate-limit";
 import {
   caseBelongsToUser,
   itemBelongsToUser,
@@ -49,6 +50,7 @@ async function assertRentalClaimIsReady(userId: string, caseId: string): Promise
 }
 
 export async function startClaim(userId: string, input: StartClaimInput) {
+  await enforceRateLimit(userId, "START_CLAIM");
   if (input.itemId && !(await itemBelongsToUser(userId, input.itemId))) throw new NotFoundError();
   if (input.caseId && !(await caseBelongsToUser(userId, input.caseId))) throw new NotFoundError();
   if (input.type === ClaimType.DEPOSIT_DISPUTE && input.caseId) {

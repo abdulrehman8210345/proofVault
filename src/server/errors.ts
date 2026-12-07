@@ -60,7 +60,10 @@ export class QuotaError extends AppError {
 }
 
 export class RateLimitError extends AppError {
-  constructor(userMessage = "Too many requests. Please slow down.") {
+  constructor(
+    userMessage = "Too many requests. Please slow down.",
+    readonly retryAfterSeconds?: number,
+  ) {
     super("RATE_LIMITED", 429, userMessage);
   }
 }

@@ -18,6 +18,7 @@ import { refundQuota } from "@/server/db/sql/refund-quota";
 import { NotFoundError, QuotaError } from "@/server/errors";
 import { createLogger } from "@/server/logger";
 import { getAiQuestionLimit } from "@/server/modules/billing/billing.entitlements";
+import { enforceRateLimit } from "@/server/security/rate-limit";
 import {
   caseBelongsToUser,
   itemBelongsToUser,
@@ -114,6 +115,7 @@ export async function startAnswer({
   sessionId,
   scope = { type: "ALL" },
 }: StartAnswerParams): Promise<AnswerRun> {
+  await enforceRateLimit(userId, "ASK");
   const existing = sessionId ? await findSessionForUser(userId, sessionId) : null;
   if (sessionId && !existing) throw new NotFoundError();
 

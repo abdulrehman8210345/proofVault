@@ -29,6 +29,7 @@ import { inngest } from "@/server/inngest/client";
 import { createLogger } from "@/server/logger";
 import { getDocumentLimit } from "@/server/modules/billing/billing.entitlements";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
+import { enforceRateLimit } from "@/server/security/rate-limit";
 
 import { failDocument } from "./document-processing.service";
 import {
@@ -68,6 +69,7 @@ export async function requestUploadUrls(
   userId: string,
   files: UploadFileInput[],
 ): Promise<SignedDocumentUpload[]> {
+  await enforceRateLimit(userId, "UPLOAD_SIGN");
   await assertLinksBelongToUser(userId, files);
 
   const quota = await consumeQuota({
