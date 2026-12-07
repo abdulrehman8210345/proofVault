@@ -36,6 +36,12 @@ export function makeQueryClient(): QueryClient {
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
         if (redirectIfSignedOut(error) || mutation.meta?.silent) return;
+        if (isApiError(error) && error.code === "QUOTA_EXCEEDED") {
+          toast.error(getErrorMessage(error), {
+            action: { label: "View plans", onClick: () => window.location.replace("/billing") },
+          });
+          return;
+        }
         toast.error(getErrorMessage(error));
       },
       onSuccess: (_data, _variables, _context, mutation) => {

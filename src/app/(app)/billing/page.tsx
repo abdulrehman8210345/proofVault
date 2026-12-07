@@ -1,7 +1,9 @@
-import { CreditCard } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { ComingSoon } from "@/components/app/coming-soon";
+import { BillingView } from "@/components/billing/billing-view";
+import { PageHeader } from "@/components/layout/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = {
   title: "Billing",
@@ -9,15 +11,11 @@ export const metadata: Metadata = {
 
 export default function BillingPage() {
   return (
-    <ComingSoon
-      title="Billing"
-      description="Your plan, usage and purchases."
-      icon={CreditCard}
-      features={[
-        "See your usage against each limit",
-        "Buy the Dispute Pack with a secure checkout",
-        "Review your purchase history",
-      ]}
-    />
+    <>
+      <PageHeader eyebrow="Account" title="Billing" description="Your plan, usage and purchases." />
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        <BillingView />
+      </Suspense>
+    </>
   );
 }
