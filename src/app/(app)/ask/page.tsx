@@ -1,7 +1,8 @@
-import { MessageSquare } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { ComingSoon } from "@/components/app/coming-soon";
+import { AskView } from "@/components/ask/ask-view";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = {
   title: "Ask",
@@ -9,16 +10,8 @@ export const metadata: Metadata = {
 
 export default function AskPage() {
   return (
-    <ComingSoon
-      title="Ask"
-      description="Ask questions and get answers from your own documents."
-      icon={MessageSquare}
-      features={[
-        "Answers cite the exact document and page",
-        "An honest 'not found' when the answer is not there",
-        "Limit a question to one item or one case",
-        "Keep and revisit your saved conversations",
-      ]}
-    />
+    <Suspense fallback={<Skeleton className="h-[calc(100dvh-8.5rem)]" />}>
+      <AskView />
+    </Suspense>
   );
 }

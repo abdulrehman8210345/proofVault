@@ -40,7 +40,7 @@ async function readErrorBody(response: Response): Promise<ErrorBody> {
   }
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
+export async function toApiError(response: Response): Promise<ApiError> {
   const { error } = await readErrorBody(response);
   const retryAfter = Number(response.headers.get("Retry-After"));
 

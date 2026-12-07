@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { downloadHref } from "./document-actions";
 import type { DocumentDetail } from "./document-types";
 
-export function DocumentPreview({ document }: { document: DocumentDetail }) {
+export function DocumentPreview({ document, page }: { document: DocumentDetail; page?: number | null }) {
   const inlineSrc = `${downloadHref(document.id)}?inline=1`;
+  const pdfSrc = page ? `${inlineSrc}#page=${page}` : inlineSrc;
   const unavailable = document.status === "PENDING_UPLOAD";
 
   if (!unavailable && document.mimeType.startsWith("image/")) {
@@ -21,7 +22,7 @@ export function DocumentPreview({ document }: { document: DocumentDetail }) {
   if (!unavailable && document.mimeType === "application/pdf") {
     return (
       <iframe
-        src={inlineSrc}
+        src={pdfSrc}
         title={`Preview of ${document.originalFilename}`}
         className="h-[70dvh] w-full rounded-2xl border border-teal/15 bg-muted/40"
       />

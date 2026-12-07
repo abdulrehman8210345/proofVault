@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, LoaderCircle, Pencil, RotateCw, Trash2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { parseAsInteger, useQueryState } from "nuqs";
 import { useState } from "react";
 
 import { Panel } from "@/components/app/panel";
@@ -135,6 +136,7 @@ export function DocumentDetailView({ documentId }: { documentId: string }) {
   const [fixing, setFixing] = useState(false);
   const deleteDocument = useDeleteDocument(() => router.replace("/documents"));
   const retry = useRetryDocument();
+  const [page] = useQueryState("page", parseAsInteger);
 
   const query = useQuery({
     queryKey: queryKeys.documents.detail(documentId),
@@ -224,7 +226,7 @@ export function DocumentDetailView({ documentId }: { documentId: string }) {
       ) : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <DocumentPreview document={document} />
+        <DocumentPreview document={document} page={page} />
 
         <Panel className="p-5 sm:p-6">
           <Tabs defaultValue="details">
