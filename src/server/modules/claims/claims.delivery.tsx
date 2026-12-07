@@ -20,11 +20,11 @@ import { buildStorageKey } from "@/server/integrations/storage-key";
 import {
   createSystemDocument,
   findDocumentForUser,
-  listDocumentsForScope,
 } from "@/server/modules/documents/documents.repository";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
 import { findUserContact } from "@/server/modules/users/users.repository";
 
+import { loadClaimEvidenceDocuments } from "./claims.evidence";
 import {
   findClaimForUser,
   markClaimSent,
@@ -63,16 +63,12 @@ async function loadApprovedClaim(userId: string, claimId: string): Promise<Appro
 }
 
 async function selectEvidenceDocuments(userId: string, claim: ApprovedClaim) {
-  const documents = await listDocumentsForScope(userId, {
-    itemId: claim.itemId,
-    caseId: claim.caseId,
-  });
+  const documents = await loadClaimEvidenceDocuments(userId, claim);
 
   const selected: typeof documents = [];
   let totalBytes = 0;
 
   for (const document of documents) {
-    if (document.kind === DocumentKind.LETTER_PDF) continue;
     if (totalBytes + document.sizeBytes > MAX_CLAIM_ATTACHMENT_BYTES) continue;
 
     selected.push(document);

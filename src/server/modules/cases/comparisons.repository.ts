@@ -148,3 +148,22 @@ export function countPendingFindings(caseId: string, db: DbClient = prisma) {
     where: { decision: "PENDING", comparison: { caseId, status: ComparisonStatus.COMPLETED } },
   });
 }
+
+export function listComparisonsForEvidence(userId: string, caseId: string, db: DbClient = prisma) {
+  return db.photoComparison.findMany({
+    where: { userId, caseId, status: ComparisonStatus.COMPLETED },
+    orderBy: { createdAt: "asc" },
+    include: {
+      room: { select: { name: true } },
+      moveInDocument: { select: { id: true, capturedAt: true } },
+      moveOutDocument: { select: { id: true, capturedAt: true } },
+      findings: { where: { decision: "CONFIRMED" }, orderBy: { confidence: "desc" } },
+    },
+  });
+}
+
+export function countConfirmedFindings(caseId: string, db: DbClient = prisma) {
+  return db.comparisonFinding.count({
+    where: { decision: "CONFIRMED", comparison: { caseId, status: ComparisonStatus.COMPLETED } },
+  });
+}

@@ -2,7 +2,7 @@ import "server-only";
 
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 
-import { AiRunKind, Eligibility } from "@/generated/prisma/enums";
+import { AiRunKind, ClaimType, Eligibility } from "@/generated/prisma/enums";
 import { MAX_ISSUE_DESCRIPTION_CHARACTERS } from "@/lib/validators/claim.schema";
 import { wrapUntrustedDocument } from "@/server/ai/guardrails/sanitize-document-text";
 import { invokeStructured } from "@/server/ai/invoke-structured";
@@ -35,6 +35,9 @@ const MAX_MISSING_INFORMATION = 5;
 const NO_SUPPORT_MESSAGE = "No supporting terms were found in your documents.";
 const NO_SUPPORT_QUESTION =
   "Do you have the warranty or return terms for this? Upload them and link them to the item.";
+const DEDUCTION_AMOUNT_MESSAGE = "Which deductions the landlord can fairly make for the confirmed findings.";
+const DEDUCTION_QUESTION =
+  "Did your landlord list the deductions and what each one cost? If so, tell us what they said.";
 const UNCLEAR_ISSUE_MESSAGE = "A clear description of what is wrong.";
 const UNCLEAR_ISSUE_QUESTION = "What exactly is wrong, and when did it start?";
 
@@ -112,7 +115,11 @@ function buildRequest(state: ClaimStateType): string {
     `Claim type: ${state.claimType}`,
     `Problem category (from a first reading): ${issueAnalysis?.category ?? "UNCLEAR"}`,
     `Person's description:\n${wrapUntrustedDocument(state.issueDescription, MAX_ISSUE_DESCRIPTION_CHARACTERS)}`,
-    `FACTS (computed by code):\n${JSON.stringify({ facts, item: context?.item, case: context?.case }, null, 2)}`,
+    `FACTS (computed by code):\n${JSON.stringify(
+      { facts, item: context?.item, case: context?.case, photoEvidence: context?.photoEvidence ?? undefined },
+      null,
+      2,
+    )}`,
     `SOURCES:\n${sources}`,
     answers ? `Extra answers from the person:\n${answers}` : "",
   ]
@@ -138,7 +145,21 @@ export async function checkEligibility(state: ClaimStateType): Promise<ClaimStat
 
     const issueCategory = state.clarifications.length === 0 ? state.issueAnalysis?.category : undefined;
 
-    return { eligibility: resolveEligibility(assessment, state.retrievedTerms, issueCategory) };
+    const resolved = resolveEligibility(assessment, state.retrievedTerms, issueCategory);
+    const hasConfirmedFindings = (state.context.photoEvidence?.confirmedFindings.length ?? 0) > 0;
+
+    if (resolved.verdict === Eligibility.NOT_ELIGIBLE && state.claimType === ClaimType.DEPOSIT_DISPUTE && hasConfirmedFindings) {
+      return {
+        eligibility: {
+          ...resolved,
+          verdict: Eligibility.UNCERTAIN,
+          missingInformation: [DEDUCTION_AMOUNT_MESSAGE, ...resolved.missingInformation].slice(0, MAX_MISSING_INFORMATION),
+          suggestedQuestion: state.clarifications.length === 0 ? DEDUCTION_QUESTION : null,
+        },
+      };
+    }
+
+    return { eligibility: resolved };
   } catch (error) {
     logger.error({ err: error, event: "ai.eligibility_failed" }, "Eligibility check failed");
     throw new ProviderError();

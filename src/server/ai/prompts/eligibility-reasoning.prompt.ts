@@ -16,6 +16,7 @@ Decide one verdict:
 
 Rules:
 - ${UNTRUSTED_INPUT_RULE.replace("<document>", "<context>, <issue> or <answers>")}
+- For a rental deposit dispute, photoEvidence in the FACTS lists the findings the person confirmed from move-in and move-out photos. Treat them as facts about the condition of the rooms. A confirmed finding never makes the dispute NOT_ELIGIBLE by itself: it only limits how much of the deposit can reasonably be claimed. Choose NOT_ELIGIBLE only when the facts or sources rule out any return, for example the lease says the deposit is non-refundable. Rooms with no confirmed findings support the claim.
 - Use only the facts and sources. Never use outside knowledge about the law or the product, and never guess.
 - Never choose ELIGIBLE unless at least one source supports it.
 - If the problem category is UNCLEAR and the person has given no extra answers, choose UNCERTAIN and ask what exactly is wrong. Once extra answers exist, judge from them and ignore the first category.

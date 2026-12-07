@@ -1,10 +1,14 @@
 import "server-only";
 
+import { ClaimType } from "@/generated/prisma/enums";
 import { toCalendarString } from "@/lib/deadlines";
 import { NotFoundError } from "@/server/errors";
 import { findCaseForUser } from "@/server/modules/cases/cases.repository";
+import {
+  loadClaimEvidenceDocuments,
+  loadPhotoEvidence,
+} from "@/server/modules/claims/claims.evidence";
 import { findClaimForUser } from "@/server/modules/claims/claims.repository";
-import { listDocumentsForScope } from "@/server/modules/documents/documents.repository";
 import { findItemForUser } from "@/server/modules/items/items.repository";
 import { findUserDisplayName } from "@/server/modules/users/users.repository";
 
@@ -21,10 +25,12 @@ export async function loadContext(state: ClaimStateType): Promise<ClaimStateUpda
     claim.caseId ? findCaseForUser(userId, claim.caseId) : null,
     findUserDisplayName(userId),
   ]);
-  const documents = await listDocumentsForScope(userId, {
-    itemId: item?.id,
-    caseId: claimCase?.id,
-  });
+  const [documents, photoEvidence] = await Promise.all([
+    loadClaimEvidenceDocuments(userId, claim),
+    claim.type === ClaimType.DEPOSIT_DISPUTE && claimCase
+      ? loadPhotoEvidence(userId, claimCase.id)
+      : null,
+  ]);
 
   const context: ClaimContext = {
     senderName,
@@ -54,6 +60,7 @@ export async function loadContext(state: ClaimStateType): Promise<ClaimStateUpda
       depositAmountMinor: claimCase.depositAmountMinor,
       currency: claimCase.currency,
     },
+    photoEvidence,
     documents: documents.map((document) => ({
       id: document.id,
       kind: document.kind,

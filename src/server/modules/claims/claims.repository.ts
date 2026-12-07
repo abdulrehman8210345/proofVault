@@ -162,3 +162,19 @@ export async function moveClaimToStatus(
 
   return count === 1;
 }
+
+export async function linkClaimDocuments(
+  rows: { claimId: string; documentId: string; relevanceNote: string | null }[],
+  db: DbClient = prisma,
+): Promise<void> {
+  if (rows.length === 0) return;
+  await db.claimDocument.createMany({ data: rows, skipDuplicates: true });
+}
+
+export function listClaimDocuments(userId: string, claimId: string, db: DbClient = prisma) {
+  return db.document.findMany({
+    where: { userId, deletedAt: null, claimLinks: { some: { claimId } } },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, kind: true, originalFilename: true, sizeBytes: true, storageKey: true },
+  });
+}

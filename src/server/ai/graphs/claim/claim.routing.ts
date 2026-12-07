@@ -13,7 +13,8 @@ export function routeAfterEligibility(state: ClaimStateType): AfterEligibility {
   const verdict = state.eligibility?.verdict;
 
   if (verdict === Eligibility.NOT_ELIGIBLE) return "explain-ineligible";
-  if (verdict === Eligibility.UNCERTAIN && state.clarifyCount < MAX_CLARIFICATIONS) {
+  const hasNewQuestion = Boolean(state.eligibility?.suggestedQuestion) || state.clarifications.length === 0;
+  if (verdict === Eligibility.UNCERTAIN && state.clarifyCount < MAX_CLARIFICATIONS && hasNewQuestion) {
     return "ask-user";
   }
   return "draft-letter";

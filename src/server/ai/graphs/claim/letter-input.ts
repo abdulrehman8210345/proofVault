@@ -63,7 +63,11 @@ export function buildLetterInput(state: ClaimStateType, reviewerNotes: string[] 
         )
       : "<context>\nNo sources were found.\n</context>";
 
-  const factsJson = JSON.stringify({ facts, ...describeSubjectFacts(state) }, null, 2);
+  const factsJson = JSON.stringify(
+    { facts, ...describeSubjectFacts(state), photoEvidence: context?.photoEvidence ?? undefined },
+    null,
+    2,
+  );
   const issue = wrapUntrustedDocument(state.issueDescription, MAX_ISSUE_DESCRIPTION_CHARACTERS);
   const answers = formatAnswers(state);
   const evidence = (context?.documents ?? []).map((document) => document.filename);

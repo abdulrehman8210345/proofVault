@@ -85,11 +85,32 @@ export type EligibilityResult = {
   suggestedQuestion: string | null;
 };
 
+export type ConfirmedFinding = {
+  roomName: string;
+  area: string;
+  description: string;
+  severity: string;
+  userNote: string | null;
+};
+
+export type ComparedRoom = {
+  roomName: string;
+  moveInPhotoDate: string | null;
+  moveOutPhotoDate: string | null;
+  confirmedFindings: number;
+};
+
+export type PhotoEvidence = {
+  comparedRooms: ComparedRoom[];
+  confirmedFindings: ConfirmedFinding[];
+};
+
 export type ClaimContext = {
   senderName: string | null;
   item: ClaimItemContext | null;
   case: ClaimCaseContext | null;
   documents: ClaimDocumentContext[];
+  photoEvidence: PhotoEvidence | null;
 };
 
 export type ClaimFacts = {

@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { ClaimStatus, RevisionAuthor } from "@/generated/prisma/enums";
+import { CaseType, ClaimStatus, ClaimType, RevisionAuthor } from "@/generated/prisma/enums";
 import type {
   DecideClaimInput,
   EditDraftInput,
@@ -15,11 +15,14 @@ import { inngest } from "@/server/inngest/client";
 import { claimDecision, claimRequested } from "@/server/inngest/events";
 import { createLogger } from "@/server/logger";
 import { refundClaimAllowance, reserveClaimAllowance } from "@/server/modules/billing/billing.credits";
+import { findCaseForUser } from "@/server/modules/cases/cases.repository";
+import { countPendingFindings } from "@/server/modules/cases/comparisons.repository";
 import {
   caseBelongsToUser,
   itemBelongsToUser,
 } from "@/server/modules/documents/documents.repository";
 
+import { linkClaimEvidence } from "./claims.evidence";
 import {
   appendRevision,
   createClaim,
@@ -34,9 +37,23 @@ import {
 
 const START_FAILURE_REASON = "The claim could not be queued.";
 
+async function assertRentalClaimIsReady(userId: string, caseId: string): Promise<void> {
+  const rentalCase = await findCaseForUser(userId, caseId);
+  if (!rentalCase) throw new NotFoundError();
+  if (rentalCase.type !== CaseType.RENTAL) {
+    throw new ValidationError("A deposit dispute needs a rental case.");
+  }
+  if ((await countPendingFindings(caseId)) > 0) {
+    throw new ConflictError("Review every photo finding before starting the dispute letter.");
+  }
+}
+
 export async function startClaim(userId: string, input: StartClaimInput) {
   if (input.itemId && !(await itemBelongsToUser(userId, input.itemId))) throw new NotFoundError();
   if (input.caseId && !(await caseBelongsToUser(userId, input.caseId))) throw new NotFoundError();
+  if (input.type === ClaimType.DEPOSIT_DISPUTE && input.caseId) {
+    await assertRentalClaimIsReady(userId, input.caseId);
+  }
 
   const claimId = randomUUID();
   const claim = await withTransaction(async (tx) => {
@@ -55,6 +72,7 @@ export async function startClaim(userId: string, input: StartClaimInput) {
       tx,
     );
     await reserveClaimAllowance(userId, claimId, tx);
+    await linkClaimEvidence(userId, created, tx);
 
     return created;
   });

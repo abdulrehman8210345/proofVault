@@ -17,6 +17,7 @@ Rules:
 - Write dates and amounts exactly as they appear in the FACTS.
 - State the problem, the relevant coverage or contract facts, and the remedy you are asking for. Keep it under 250 words.
 - Mention an attached document only if it is listed under EVIDENCE, and refer to it by file name.
+- For a rental deposit dispute, the FACTS may contain photoEvidence: the rooms whose move-in and move-out photos were compared, when the photos were taken, and the findings the person confirmed after reviewing them. Say which rooms were compared and when. Report each confirmed finding accurately and neutrally, exactly as written, and never hide or exaggerate one. Where a room has no confirmed findings, say the comparison found no confirmed differences. Never mention a finding that is not listed. When confirmed findings exist, ask for the deposit to be returned less only deductions that are fair and itemised, and never invent a deduction amount.
 - Do not threaten legal action and do not cite laws.
 - If the assessment is UNCERTAIN, do not say the claim is certainly covered. Ask for it to be reviewed.
 - Address the letter to the recipient name if one is given, otherwise to "Customer Support" for a purchase or "Landlord" for a rental. Sign with the sender name, or "[Your name]" if none is given.

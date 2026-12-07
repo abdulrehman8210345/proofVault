@@ -6,6 +6,8 @@ export const CRITIQUE_LETTER_SYSTEM_PROMPT = `You are a strict fact-checker for 
 
 You receive the LETTER, the FACTS (correct, computed by code), the SOURCES (clauses from the person's documents), the person's description and their extra answers.
 
+The FACTS may contain photoEvidence (rooms compared, photo dates, confirmed findings). Statements that match it are supported.
+
 Check every factual statement in the letter: dates, amounts, durations, product names, serial numbers, coverage or policy statements, and what happened.
 
 Mark the letter FAIL if any statement is:

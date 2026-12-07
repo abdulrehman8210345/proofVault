@@ -34,6 +34,7 @@ import {
   listRooms,
   updateCaseFields,
 } from "./cases.repository";
+import { countConfirmedFindings, countPendingFindings } from "./comparisons.repository";
 
 export type RoomReadiness = {
   roomId: string;
@@ -48,6 +49,7 @@ export type CaseOverview = {
   rooms: RoomReadiness[];
   unassignedPhotos: number;
   readiness: { isReady: boolean; missing: string[] };
+  dispute: { pendingFindings: number; confirmedFindings: number; canStartLetter: boolean };
 };
 
 function toDateOrNull(value: string | null | undefined): Date | null | undefined {
@@ -176,7 +178,12 @@ export async function getCaseOverview(userId: string, caseId: string): Promise<C
   const rentalCase = await findCaseForUser(userId, caseId);
   if (!rentalCase) throw new NotFoundError();
 
-  const [rooms, counts] = await Promise.all([listRooms(caseId), countPhotosByRoomAndPhase(caseId)]);
+  const [rooms, counts, pendingFindings, confirmedFindings] = await Promise.all([
+    listRooms(caseId),
+    countPhotosByRoomAndPhase(caseId),
+    countPendingFindings(caseId),
+    countConfirmedFindings(caseId),
+  ]);
 
   const countFor = (roomId: string, phase: MovePhase) =>
     counts.find((entry) => entry.roomId === roomId && entry.movePhase === phase)?.count ?? 0;
@@ -208,6 +215,7 @@ export async function getCaseOverview(userId: string, caseId: string): Promise<C
     rooms: roomReadiness,
     unassignedPhotos,
     readiness: { isReady: missing.length === 0, missing },
+    dispute: { pendingFindings, confirmedFindings, canStartLetter: pendingFindings === 0 },
   };
 }
 
