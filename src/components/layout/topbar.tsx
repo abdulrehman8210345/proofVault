@@ -13,7 +13,7 @@ export function Topbar() {
     <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-teal/10 bg-background/85 px-4 backdrop-blur-md">
       <SidebarTrigger className="text-muted-foreground hover:bg-lime/60 hover:text-teal" />
       <Separator orientation="vertical" className="h-4 bg-teal/15" />
-      <Suspense fallback={<Skeleton className="h-4 w-20" />}>
+      <Suspense fallback={null}>
         <TopbarTitle />
       </Suspense>
       <div className="ml-auto flex items-center gap-3">

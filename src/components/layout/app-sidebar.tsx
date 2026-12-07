@@ -12,21 +12,19 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
-import { Skeleton } from "@/components/ui/skeleton";
-
-import { SidebarNav } from "./sidebar-nav";
+import { SidebarNav, SidebarNavList } from "./sidebar-nav";
 import { SidebarUsage } from "./sidebar-usage";
 
 export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-      <SidebarHeader className="border-b border-sidebar-border py-3">
+      <SidebarHeader className="border-b border-sidebar-border py-3 group-data-[collapsible=icon]:items-center">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild className="hover:bg-transparent hover:text-sidebar-foreground">
+            <SidebarMenuButton size="lg" asChild className="hover:bg-transparent hover:text-sidebar-foreground group-data-[collapsible=icon]:mx-auto">
               <Link href="/dashboard">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-sidebar-primary text-sidebar-primary-foreground">
-                  <ShieldCheck className="size-[18px]" aria-hidden />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-sidebar-primary text-sidebar-primary-foreground group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:rounded-xl">
+                  <ShieldCheck className="size-[18px] group-data-[collapsible=icon]:size-6" aria-hidden />
                 </span>
                 <span className="text-[22px] font-bold tracking-[-0.04em]">proofvault</span>
               </Link>
@@ -35,7 +33,7 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent className="py-2">
-        <Suspense fallback={<Skeleton className="m-2 h-40" />}>
+        <Suspense fallback={<SidebarNavList pathname="" />}>
           <SidebarNav />
         </Suspense>
       </SidebarContent>

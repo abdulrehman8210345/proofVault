@@ -15,11 +15,9 @@ import {
 import { NAV_GROUPS } from "./nav-items";
 
 const ITEM_CLASSES =
-  "h-10 gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground [&>svg]:size-[1.1rem]";
+  "h-10 gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground [&>svg]:size-[1.1rem] group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:[&>span]:hidden group-data-[collapsible=icon]:[&>svg]:size-6";
 
-export function SidebarNav() {
-  const pathname = usePathname();
-
+export function SidebarNavList({ pathname }: { pathname: string }) {
   return (
     <>
       {NAV_GROUPS.map((group) => (
@@ -54,4 +52,8 @@ export function SidebarNav() {
       ))}
     </>
   );
+}
+
+export function SidebarNav() {
+  return <SidebarNavList pathname={usePathname()} />;
 }

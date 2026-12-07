@@ -18,6 +18,7 @@ import { CLAIM_TYPE_LABELS } from "@/lib/labels";
 import { queryKeys } from "@/lib/query/query-keys";
 import { refetchWhile } from "@/lib/query/query-client";
 
+import { StartClaimSheet } from "./start-claim-sheet";
 import type { ClaimListPage, ClaimRow } from "./claim-types";
 
 const ALL = "ALL";
@@ -110,9 +111,7 @@ export function ClaimsView() {
             title="No claims yet"
             description="When a product fails or a return window is closing, start a claim and we will draft the letter for you to review."
             action={
-              <Button asChild className="h-10 rounded-full px-5">
-                <Link href="/claims/new">Start a claim</Link>
-              </Button>
+              <StartClaimSheet trigger={<Button className="h-10 rounded-full px-5">Start a claim</Button>} />
             }
           />
         )

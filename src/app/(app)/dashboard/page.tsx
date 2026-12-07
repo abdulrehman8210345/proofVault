@@ -1,7 +1,7 @@
+import { ChatTrigger } from "@/components/chat/chat-trigger";
 import { UploadButton } from "@/components/upload/upload-button";
 import { CalendarClock, FileText, MessageSquare, Scale, Vault } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { StatTile } from "@/components/app/stat-tile";
 import { AttentionStrip } from "@/components/dashboard/attention-strip";
@@ -12,7 +12,6 @@ import { RecentDocumentsPanel } from "@/components/dashboard/recent-documents-pa
 import { RemindersPanel } from "@/components/dashboard/reminders-panel";
 import { UsagePanel } from "@/components/dashboard/usage-panel";
 import { PageHeader } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
 import { pluralize } from "@/lib/format";
 import { requireUserOrRedirect } from "@/server/auth/session";
 import { getDashboard } from "@/server/modules/dashboard/dashboard.service";
@@ -54,12 +53,10 @@ export default async function DashboardPage() {
         }
         actions={
           <>
-            <Button asChild variant="outline" className="h-10 rounded-full px-4">
-              <Link href="/ask">
-                <MessageSquare aria-hidden />
-                Ask a question
-              </Link>
-            </Button>
+            <ChatTrigger className="inline-flex h-10 items-center gap-2 rounded-full border border-teal/20 bg-card px-4 text-sm font-medium whitespace-nowrap transition-colors hover:bg-lime/30">
+              <MessageSquare className="size-4" aria-hidden />
+              Ask a question
+            </ChatTrigger>
             <UploadButton label="Upload a document" className="h-10 rounded-full px-4" />
           </>
         }

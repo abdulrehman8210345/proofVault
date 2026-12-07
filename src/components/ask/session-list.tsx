@@ -122,7 +122,7 @@ export function SessionList({ activeId, onSelect, onNew, onDeleted }: SessionLis
         ) : query.isError ? (
           <ErrorState error={query.error} title="Could not load conversations" onRetry={() => void query.refetch()} />
         ) : query.data.sessions.length === 0 ? (
-          <p className="px-2 py-4 text-sm text-muted-foreground">Your conversations will be saved here.</p>
+          <p className="px-2 py-4 text-sm text-muted-foreground">No conversations yet. Ask a question and it will be saved here.</p>
         ) : (
           <ul className="space-y-1">
             {query.data.sessions.map((session) => (

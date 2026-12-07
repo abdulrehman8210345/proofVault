@@ -1,11 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, FileText, MessageSquare, Pencil, Scale, TriangleAlert } from "lucide-react";
+import { Archive, ArrowLeft, FileText, MessageSquare, Pencil, Scale, TriangleAlert, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { StartClaimSheet } from "@/components/claims/start-claim-sheet";
 import { FixItemDialog } from "@/components/documents/fix-item-dialog";
 import { Panel } from "@/components/app/panel";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -16,7 +17,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ReportDownloadButton } from "@/components/timeline/report-download";
-import { UploadDropzone } from "@/components/upload/upload-dropzone";
 import { isApiError } from "@/lib/api/api-error";
 import { apiFetch } from "@/lib/api/client";
 import { formatBytes, formatDate } from "@/lib/format";
@@ -70,7 +70,8 @@ function DetailSkeleton() {
 export function ItemDetailView({ itemId }: { itemId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const setAskScope = useUiStore((state) => state.setAskScope);
+  const openChat = useUiStore((state) => state.openChat);
+  const openUploadSheet = useUiStore((state) => state.openUploadSheet);
   const [editing, setEditing] = useState(false);
   const [confirmingArchive, setConfirmingArchive] = useState(false);
 
@@ -108,8 +109,7 @@ export function ItemDetailView({ itemId }: { itemId: string }) {
   const archived = item.status === "ARCHIVED";
 
   function askAboutItem() {
-    setAskScope({ type: "ITEM", id: itemId });
-    router.push("/ask");
+    openChat({ type: "ITEM", id: itemId });
   }
 
   return (
@@ -136,12 +136,15 @@ export function ItemDetailView({ itemId }: { itemId: string }) {
               Ask about this item
             </Button>
             {archived ? null : (
-              <Button asChild className="h-10 rounded-full px-5">
-                <Link href={`/claims/new?itemId=${itemId}`}>
-                  <Scale aria-hidden />
-                  Start claim
-                </Link>
-              </Button>
+              <StartClaimSheet
+                itemId={itemId}
+                trigger={
+                  <Button className="h-10 rounded-full px-5">
+                    <Scale aria-hidden />
+                    Start claim
+                  </Button>
+                }
+              />
             )}
             <ReportDownloadButton itemId={itemId} label="Evidence report" />
             <Button variant="outline" className="h-10 rounded-full px-5" onClick={() => setEditing(true)}>
@@ -232,7 +235,16 @@ export function ItemDetailView({ itemId }: { itemId: string }) {
                 ))}
               </ul>
             )}
-            {archived ? null : <UploadDropzone compact target={{ itemId }} />}
+            {archived ? null : (
+              <Button
+                variant="outline"
+                className="h-10 w-full rounded-full"
+                onClick={() => openUploadSheet({ target: { itemId }, label: item.name })}
+              >
+                <Upload aria-hidden />
+                Add documents
+              </Button>
+            )}
           </Panel>
 
           <Panel className="space-y-3 p-5 sm:p-6">

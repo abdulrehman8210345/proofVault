@@ -2,7 +2,6 @@
 
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { LoaderCircle, PackageOpen, Search, SearchX } from "lucide-react";
-import Link from "next/link";
 import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { useEffect, useState } from "react";
 
@@ -17,6 +16,7 @@ import { ItemStatus } from "@/generated/prisma/enums";
 import { apiFetch } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query/query-keys";
 
+import { NewItemDialog } from "./new-item-dialog";
 import { ItemRowCard } from "./item-row";
 import type { ItemListPage } from "./item-types";
 
@@ -151,9 +151,13 @@ export function ItemsView() {
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <UploadButton label="Upload a receipt" className="h-10 rounded-full px-5" />
-                <Button asChild variant="outline" className="h-10 rounded-full px-5">
-                  <Link href="/vault/new">Add an item</Link>
-                </Button>
+                <NewItemDialog
+                  trigger={
+                    <Button variant="outline" className="h-10 rounded-full px-5">
+                      Add an item
+                    </Button>
+                  }
+                />
               </div>
             }
           />

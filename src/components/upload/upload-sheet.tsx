@@ -19,6 +19,7 @@ export function UploadSheet() {
   const setOpen = useUiStore((state) => state.setUploadSheetOpen);
   const hasDone = useUploadStore((state) => state.queue.some((entry) => entry.status === "done"));
   const clearDone = useUploadStore((state) => state.clearDone);
+  const attachTo = useUiStore((state) => state.uploadSheetTarget);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -31,7 +32,12 @@ export function UploadSheet() {
           </SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4 pb-6">
-          <UploadDropzone compact />
+          {attachTo ? (
+            <p className="rounded-xl bg-lime/30 px-3 py-2 text-sm">
+              Files you add here are attached to <span className="font-medium">{attachTo.label}</span>.
+            </p>
+          ) : null}
+          <UploadDropzone compact target={attachTo?.target} />
           <UploadQueueList />
           {hasDone ? (
             <Button variant="ghost" size="sm" onClick={clearDone}>

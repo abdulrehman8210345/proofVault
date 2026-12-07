@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { History, LoaderCircle } from "lucide-react";
+import { FileDown, History, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
@@ -11,6 +11,15 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { ListSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EvidenceEventType } from "@/generated/prisma/enums";
 import { apiFetch } from "@/lib/api/client";
@@ -73,31 +82,53 @@ function EventRow({ event }: { event: TimelineEvent }) {
   );
 }
 
-function ReportPicker() {
+function ReportDialog() {
+  const [open, setOpen] = useState(false);
   const [itemId, setItemId] = useState<string>("");
   const items = useQuery({
     queryKey: queryKeys.items.list({ picker: true }),
     queryFn: ({ signal }) => apiFetch<ItemListPage>("/api/items", { query: { limit: 100 }, signal }),
+    enabled: open,
   });
 
-  if (items.isPending || !items.data || items.data.items.length === 0) return null;
-
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select value={itemId} onValueChange={setItemId}>
-        <SelectTrigger className="h-10 w-56 rounded-full" aria-label="Item for the evidence report">
-          <SelectValue placeholder="Choose an item" />
-        </SelectTrigger>
-        <SelectContent>
-          {items.data.items.map((item) => (
-            <SelectItem key={item.id} value={item.id}>
-              {item.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <ReportDownloadButton itemId={itemId || undefined} label="Download report" />
-    </div>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="h-10 rounded-full px-5">
+          <FileDown aria-hidden />
+          Evidence report
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Download an evidence report</DialogTitle>
+          <DialogDescription>
+            A PDF with the item, its documents, their fingerprints and the timeline, ready to hand to a seller or landlord.
+          </DialogDescription>
+        </DialogHeader>
+        <Select value={itemId} onValueChange={setItemId}>
+          <SelectTrigger className="h-10 w-full rounded-full" aria-label="Item for the evidence report">
+            <SelectValue placeholder={items.isPending ? "Loading items" : "Choose an item"} />
+          </SelectTrigger>
+          <SelectContent>
+            {items.data?.items.map((item) => (
+              <SelectItem key={item.id} value={item.id}>
+                {item.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {items.data && items.data.items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Add an item first, then you can download its report.</p>
+        ) : null}
+        <DialogFooter>
+          <Button variant="outline" className="h-10 rounded-full px-5" onClick={() => setOpen(false)}>
+            Close
+          </Button>
+          <ReportDownloadButton itemId={itemId || undefined} label="Download PDF" />
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -135,7 +166,7 @@ export function TimelineView() {
             ))}
           </SelectContent>
         </Select>
-        <ReportPicker />
+        <ReportDialog />
       </div>
 
       {query.isPending ? (
