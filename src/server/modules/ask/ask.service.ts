@@ -27,9 +27,12 @@ import {
 import {
   createMessage,
   createSession,
+  deleteSessionForUser,
   findRecentMessages,
   findSessionForUser,
   findSessionWithMessages,
+  listSessionsForUser,
+  renameSessionForUser,
   touchSession,
 } from "./ask.repository";
 
@@ -100,6 +103,24 @@ export async function startSession(userId: string, question: string, scope: AskS
     scopeType: AskScopeType[scope.type],
     scopeId: scope.type === "ALL" ? null : scope.id,
   });
+}
+
+export async function listSessions(userId: string, limit: number, cursor?: string) {
+  const rows = await listSessionsForUser(userId, limit, cursor);
+  const hasMore = rows.length > limit;
+  const sessions = hasMore ? rows.slice(0, limit) : rows;
+
+  return { sessions, nextCursor: hasMore ? sessions[sessions.length - 1].id : null };
+}
+
+export async function renameSession(userId: string, sessionId: string, title: string): Promise<void> {
+  await enforceRateLimit(userId, "MUTATION");
+  if (!(await renameSessionForUser(userId, sessionId, title))) throw new NotFoundError();
+}
+
+export async function deleteSession(userId: string, sessionId: string): Promise<void> {
+  await enforceRateLimit(userId, "MUTATION");
+  if (!(await deleteSessionForUser(userId, sessionId))) throw new NotFoundError();
 }
 
 export async function getSession(userId: string, sessionId: string) {
