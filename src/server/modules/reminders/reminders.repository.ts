@@ -45,7 +45,10 @@ export function listPendingReminders(userId: string, limit: number, db: DbClient
     where: { userId, status: ReminderStatus.PENDING },
     orderBy: { remindAt: "asc" },
     take: limit,
-    include: { item: { select: { id: true, name: true } } },
+    include: {
+      item: { select: { id: true, name: true, warrantyEndsAt: true, returnDeadline: true } },
+      case: { select: { id: true, title: true } },
+    },
   });
 }
 

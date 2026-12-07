@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { EvidenceEventType } from "@/generated/prisma/enums";
 import { MAX_DISPLAY_NAME_CHARACTERS } from "@/lib/constants";
 
 function isValidTimeZone(value: string): boolean {
@@ -25,3 +26,10 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export const evidenceReportQuerySchema = z
   .object({ caseId: z.string().min(1).optional(), itemId: z.string().min(1).optional() })
   .refine((value) => Boolean(value.caseId) !== Boolean(value.itemId), "Provide either caseId or itemId.");
+
+export const listTimelineQuerySchema = z.object({
+  type: z.enum(EvidenceEventType).optional(),
+  beforeSeq: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+export type ListTimelineQuery = z.infer<typeof listTimelineQuerySchema>;

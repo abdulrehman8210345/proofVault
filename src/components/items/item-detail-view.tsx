@@ -15,6 +15,7 @@ import { DocumentStatusBadge, ItemStatusBadge } from "@/components/shared/status
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ReportDownloadButton } from "@/components/timeline/report-download";
 import { UploadDropzone } from "@/components/upload/upload-dropzone";
 import { isApiError } from "@/lib/api/api-error";
 import { apiFetch } from "@/lib/api/client";
@@ -134,6 +135,7 @@ export function ItemDetailView({ itemId }: { itemId: string }) {
               <MessageSquare aria-hidden />
               Ask about this item
             </Button>
+            <ReportDownloadButton itemId={itemId} label="Evidence report" />
             <Button variant="outline" className="h-10 rounded-full px-5" onClick={() => setEditing(true)}>
               <Pencil aria-hidden />
               Edit details

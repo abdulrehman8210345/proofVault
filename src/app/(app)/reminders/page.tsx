@@ -1,7 +1,10 @@
-import { Bell } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Settings } from "lucide-react";
 
-import { ComingSoon } from "@/components/app/coming-soon";
+import { PageHeader } from "@/components/layout/page-header";
+import { RemindersView } from "@/components/reminders/reminders-view";
+import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Reminders",
@@ -9,15 +12,21 @@ export const metadata: Metadata = {
 
 export default function RemindersPage() {
   return (
-    <ComingSoon
-      title="Reminders"
-      description="Emails before a warranty or return window closes."
-      icon={Bell}
-      features={[
-        "See every upcoming reminder",
-        "Cancel a single reminder",
-        "Turn reminder emails on or off in Settings",
-      ]}
-    />
+    <>
+      <PageHeader
+        eyebrow="Tracking"
+        title="Reminders"
+        description="Emails we will send before your warranties and return windows end."
+        actions={
+          <Button asChild variant="outline" className="h-10 rounded-full px-5">
+            <Link href="/settings">
+              <Settings aria-hidden />
+              Email settings
+            </Link>
+          </Button>
+        }
+      />
+      <RemindersView />
+    </>
   );
 }
