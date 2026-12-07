@@ -1,3 +1,4 @@
+import { cleanupAbandonedUploadsFn } from "./cleanup-abandoned-uploads.fn";
 import { deleteAccount } from "./delete-account.fn";
 import { exportUserData } from "./export-user-data.fn";
 import { processDocument } from "./process-document.fn";
@@ -10,6 +11,7 @@ import { sendReminder } from "./send-reminder.fn";
 import { verifyEvidenceChain } from "./verify-evidence-chain.fn";
 
 export const functions = [
+  cleanupAbandonedUploadsFn,
   deleteAccount,
   exportUserData,
   processDocument,

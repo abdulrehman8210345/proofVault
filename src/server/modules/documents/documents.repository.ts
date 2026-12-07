@@ -1,7 +1,13 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { DocumentKind, DocumentSource, DocumentStatus, type MovePhase } from "@/generated/prisma/enums";
+import {
+  ClaimStatus,
+  DocumentKind,
+  DocumentSource,
+  DocumentStatus,
+  type MovePhase,
+} from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
 import type { DbClient } from "@/server/db/transaction";
 
@@ -232,4 +238,63 @@ export async function caseBelongsToUser(userId: string, caseId: string): Promise
 
 export async function roomBelongsToUser(userId: string, roomId: string): Promise<boolean> {
   return (await prisma.room.count({ where: { id: roomId, case: { userId } } })) > 0;
+}
+
+export async function markDocumentDeleted(
+  userId: string,
+  documentId: string,
+  fromStatuses: DocumentStatus[],
+  db: DbClient = prisma,
+): Promise<boolean> {
+  const { count } = await db.document.updateMany({
+    where: { id: documentId, userId, deletedAt: null, status: { in: fromStatuses } },
+    data: { status: DocumentStatus.DELETED, deletedAt: new Date() },
+  });
+
+  return count === 1;
+}
+
+export async function removeDocumentDerivedData(
+  userId: string,
+  documentId: string,
+  db: DbClient = prisma,
+): Promise<void> {
+  await db.chunk.deleteMany({ where: { userId, documentId } });
+  await db.item.updateMany({
+    where: { userId, primaryDocumentId: documentId },
+    data: { primaryDocumentId: null },
+  });
+}
+
+export function isDocumentPartOfSentClaim(userId: string, documentId: string) {
+  return prisma.claim.findFirst({
+    where: {
+      userId,
+      status: { in: [ClaimStatus.APPROVED, ClaimStatus.SENT] },
+      OR: [{ letterDocumentId: documentId }, { documents: { some: { documentId } } }],
+    },
+    select: { id: true },
+  });
+}
+
+export async function markFailedDocumentForRetry(
+  userId: string,
+  documentId: string,
+  db: DbClient = prisma,
+): Promise<boolean> {
+  const { count } = await db.document.updateMany({
+    where: { id: documentId, userId, deletedAt: null, status: DocumentStatus.FAILED },
+    data: { status: DocumentStatus.UPLOADED, errorMessage: null },
+  });
+
+  return count === 1;
+}
+
+export function findAbandonedUploads(olderThan: Date, limit: number) {
+  return prisma.document.findMany({
+    where: { status: DocumentStatus.PENDING_UPLOAD, createdAt: { lt: olderThan }, deletedAt: null },
+    orderBy: { createdAt: "asc" },
+    take: limit,
+    select: { id: true, userId: true, storageKey: true, source: true, sha256: true },
+  });
 }

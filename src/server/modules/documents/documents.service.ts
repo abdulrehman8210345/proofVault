@@ -14,12 +14,19 @@ import type { UpdateDocumentMetaInput, UploadFileInput } from "@/lib/validators/
 import { consumeQuota } from "@/server/db/sql/consume-quota";
 import { refundQuota } from "@/server/db/sql/refund-quota";
 import { withTransaction } from "@/server/db/transaction";
-import { ConflictError, IntegrityError, NotFoundError, QuotaError } from "@/server/errors";
+import {
+  ConflictError,
+  IntegrityError,
+  NotFoundError,
+  ProviderError,
+  QuotaError,
+} from "@/server/errors";
 import { updateChunkLinks } from "@/server/db/sql/update-chunk-links";
 import { findRoomForUser } from "@/server/modules/cases/cases.repository";
 import {
   createDownloadUrl,
   createUploadUrl,
+  deleteObject,
   headObject,
   type SignedUpload,
 } from "@/server/integrations/storage";
@@ -36,10 +43,14 @@ import {
   caseBelongsToUser,
   createPendingDocuments,
   findDocumentForUser,
+  isDocumentPartOfSentClaim,
   itemBelongsToUser,
-  updateDocumentLinks,
+  markDocumentDeleted,
   markDocumentUploaded,
+  markFailedDocumentForRetry,
+  removeDocumentDerivedData,
   roomBelongsToUser,
+  updateDocumentLinks,
 } from "./documents.repository";
 
 export type SignedDocumentUpload = SignedUpload & { documentId: string };
@@ -255,4 +266,85 @@ export async function updateDocumentMeta(userId: string, input: UpdateDocumentMe
 
     return updated;
   });
+}
+
+async function deleteStoredFile(userId: string, key: string): Promise<void> {
+  try {
+    await deleteObject(key);
+  } catch (error) {
+    createLogger({ module: "documents", userId }).error(
+      { err: error, event: "documents.file_not_deleted", key },
+      "Could not delete the stored file",
+    );
+  }
+}
+
+export async function softDeleteDocument(userId: string, documentId: string): Promise<void> {
+  await enforceRateLimit(userId, "MUTATION");
+
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+
+  if (await isDocumentPartOfSentClaim(userId, documentId)) {
+    throw new ConflictError("This document is part of a claim that was approved or sent.");
+  }
+
+  await withTransaction(async (tx) => {
+    const deleted = await markDocumentDeleted(
+      userId,
+      documentId,
+      Object.values(DocumentStatus).filter((status) => status !== DocumentStatus.DELETED),
+      tx,
+    );
+    if (!deleted) throw new NotFoundError();
+
+    await removeDocumentDerivedData(userId, documentId, tx);
+    await appendEvent(
+      {
+        userId,
+        type: EvidenceEventType.DOCUMENT_DELETED,
+        subjectType: EVIDENCE_SUBJECT.DOCUMENT,
+        subjectId: documentId,
+        payload: { documentId, sha256: document.sha256, reason: "user_deleted" },
+      },
+      tx,
+    );
+  });
+
+  await deleteStoredFile(userId, document.storageKey);
+  if (document.thumbnailKey) await deleteStoredFile(userId, document.thumbnailKey);
+}
+
+export async function retryProcessing(userId: string, documentId: string): Promise<void> {
+  await enforceRateLimit(userId, "MUTATION");
+
+  const document = await findDocumentForUser(userId, documentId);
+  if (!document) throw new NotFoundError();
+  if (document.status !== DocumentStatus.FAILED) {
+    throw new ConflictError("Only a failed document can be retried.");
+  }
+
+  const chargesQuota = document.source === DocumentSource.UPLOAD;
+  const quotaKey = { userId, metric: UsageMetric.DOCUMENTS, periodKey: LIFETIME_PERIOD_KEY };
+
+  if (chargesQuota) {
+    const quota = await consumeQuota({ ...quotaKey, limit: await getDocumentLimit(userId) });
+    if (!quota.allowed) throw new QuotaError("You have reached your document limit.");
+  }
+
+  if (!(await markFailedDocumentForRetry(userId, documentId))) {
+    if (chargesQuota) await refundQuota({ ...quotaKey, amount: 1 });
+    throw new ConflictError("Only a failed document can be retried.");
+  }
+
+  try {
+    await inngest.send(documentUploaded.create({ documentId, userId }));
+  } catch (error) {
+    await failDocument(userId, documentId, document.errorMessage ?? "Processing failed.");
+    createLogger({ module: "documents", userId }).error(
+      { err: error, event: "documents.retry_not_queued", documentId },
+      "Could not queue the retry",
+    );
+    throw new ProviderError();
+  }
 }
