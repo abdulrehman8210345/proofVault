@@ -1,7 +1,12 @@
-import { FolderOpen } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { ComingSoon } from "@/components/app/coming-soon";
+import { CaseDialog } from "@/components/cases/case-dialog";
+import { CasesView } from "@/components/cases/cases-view";
+import { PageHeader } from "@/components/layout/page-header";
+import { ListSkeleton } from "@/components/shared/skeletons";
+import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Cases",
@@ -9,16 +14,25 @@ export const metadata: Metadata = {
 
 export default function CasesPage() {
   return (
-    <ComingSoon
-      title="Cases"
-      description="Rental cases with rooms and move-in and move-out photos."
-      icon={FolderOpen}
-      features={[
-        "Create a case for a rental and add its rooms",
-        "Tag photos as move-in or move-out",
-        "Compare photos room by room and review each finding",
-        "Start a deposit dispute from the confirmed findings",
-      ]}
-    />
+    <>
+      <PageHeader
+        eyebrow="Cases"
+        title="Your cases"
+        description="Keep a lease, its rooms and move-in and move-out photos together."
+        actions={
+          <CaseDialog
+            trigger={
+              <Button className="h-10 rounded-full px-5">
+                <Plus aria-hidden />
+                New case
+              </Button>
+            }
+          />
+        }
+      />
+      <Suspense fallback={<ListSkeleton rows={3} />}>
+        <CasesView />
+      </Suspense>
+    </>
   );
 }

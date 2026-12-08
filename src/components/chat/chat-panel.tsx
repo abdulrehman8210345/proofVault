@@ -9,10 +9,13 @@ import type { AskScope } from "@/lib/validators/ask.schema";
 import { useUiStore } from "@/stores/ui-store";
 
 const ITEM_PATH = /^\/vault\/([^/]+)$/;
+const CASE_PATH = /^\/cases\/([^/]+)$/;
 
 function scopeFromPath(pathname: string): AskScope {
   const itemId = ITEM_PATH.exec(pathname)?.[1];
-  return itemId ? { type: "ITEM", id: itemId } : { type: "ALL" };
+  if (itemId) return { type: "ITEM", id: itemId };
+  const caseId = CASE_PATH.exec(pathname)?.[1];
+  return caseId ? { type: "CASE", id: caseId } : { type: "ALL" };
 }
 
 export function ChatPanel() {
