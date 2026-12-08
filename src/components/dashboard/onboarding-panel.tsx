@@ -16,7 +16,7 @@ type Step = {
 const STEPS: Step[] = [
   { icon: Upload, title: "Upload your first receipt", text: "A PDF, photo or .eml file. We read it and set up the item.", action: { type: "upload" } },
   { icon: MessageSquare, title: "Ask a question", text: "Get answers from your own documents, with the page cited.", action: { type: "chat" } },
-  { icon: Inbox, title: "Forward your emails", text: "Send purchase emails to your personal inbox address.", action: { type: "link", href: "/settings" } },
+  { icon: Inbox, title: "Forward your emails", text: "Send purchase emails to your personal inbox address.", action: { type: "link", href: "/settings?tab=inbox" } },
   { icon: FolderOpen, title: "Moving out? Start a case", text: "Keep move-in and move-out photos together.", action: { type: "link", href: "/cases" } },
 ];
 

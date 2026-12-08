@@ -19,7 +19,7 @@ export default function RemindersPage() {
         description="Emails we will send before your warranties and return windows end."
         actions={
           <Button asChild variant="outline" className="h-10 rounded-full px-5">
-            <Link href="/settings">
+            <Link href="/settings?tab=notifications">
               <Settings aria-hidden />
               Email settings
             </Link>

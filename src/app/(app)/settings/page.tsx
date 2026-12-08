@@ -1,7 +1,9 @@
-import { Settings } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { ComingSoon } from "@/components/app/coming-soon";
+import { PageHeader } from "@/components/layout/page-header";
+import { SettingsView } from "@/components/settings/settings-view";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -9,16 +11,11 @@ export const metadata: Metadata = {
 
 export default function SettingsPage() {
   return (
-    <ComingSoon
-      title="Settings"
-      description="Your profile, inbox address and account controls."
-      icon={Settings}
-      features={[
-        "Edit your name and time zone",
-        "Copy or rotate your personal inbox address",
-        "Export all your data, or delete your account",
-        "See how much AI you have used",
-      ]}
-    />
+    <>
+      <PageHeader eyebrow="Account" title="Settings" description="Your profile, notifications, inbox and data." />
+      <Suspense fallback={<Skeleton className="h-80" />}>
+        <SettingsView />
+      </Suspense>
+    </>
   );
 }
