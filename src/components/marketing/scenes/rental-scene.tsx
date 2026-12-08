@@ -17,7 +17,7 @@ function RoomPhoto({ stamp, children }: { stamp: string; children?: React.ReactN
       <div className="absolute top-[12%] right-[12%] h-[30%] w-[14%] bg-teal/10" />
       <div className="absolute right-0 bottom-0 left-0 h-[30%] bg-teal/20" />
       {children}
-      <span className="absolute bottom-1.5 left-2 font-mono text-[10px] tracking-wider text-stamp">{stamp}</span>
+      <span className="absolute bottom-1.5 left-2 font-mono text-[10px] tracking-wider text-stamp-ink">{stamp}</span>
     </div>
   );
 }
@@ -44,7 +44,7 @@ export function RentalScene() {
             transition={{ duration: 0.4 }}
           />
           <motion.div
-            className="absolute top-[18%] left-[8%] -rotate-6 border-2 border-stamp bg-background/80 px-2 py-0.5 font-mono text-[10px] tracking-widest text-stamp uppercase"
+            className="absolute top-[18%] left-[8%] -rotate-6 border-2 border-stamp bg-background/80 px-2 py-0.5 font-mono text-[10px] tracking-widest text-stamp-ink uppercase"
             initial={false}
             animate={{ opacity: step >= 4 ? 1 : 0, scale: step >= 4 ? 1 : 1.5 }}
             transition={{ duration: 0.25 }}

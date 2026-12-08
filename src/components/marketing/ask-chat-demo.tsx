@@ -29,7 +29,7 @@ function wordDelay(index: number): number {
 function Citation({ scenario }: { scenario: ChatScenario }) {
   if (scenario.notFound) {
     return (
-      <span className="mt-2 inline-block rounded-md border border-stamp px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-stamp uppercase">
+      <span className="mt-2 inline-block rounded-md border border-stamp px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-stamp-ink uppercase">
         Not in your documents
       </span>
     );

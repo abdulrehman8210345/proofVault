@@ -311,6 +311,7 @@ export function AskWorkspace({
 
   return (
     <div className="grid h-[calc(100dvh-6rem)] gap-6 md:h-[calc(100dvh-8.5rem)] lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <h1 className="sr-only">Ask your vault</h1>
       <aside className="hidden min-h-0 rounded-2xl border border-teal/15 bg-card p-3 shadow-soft lg:block">{list}</aside>
 
       <section className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-teal/15 bg-card/60 shadow-soft">

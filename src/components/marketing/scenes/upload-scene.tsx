@@ -85,7 +85,7 @@ export function UploadScene() {
         </div>
 
         <motion.div
-          className="mt-4 inline-flex w-fit -rotate-2 items-center rounded-sm border-2 border-stamp px-3 py-1 font-mono text-xs tracking-widest text-stamp uppercase"
+          className="mt-4 inline-flex w-fit -rotate-2 items-center rounded-sm border-2 border-stamp px-3 py-1 font-mono text-xs tracking-widest text-stamp-ink uppercase"
           initial={false}
           animate={{ opacity: step >= 7 ? 1 : 0, scale: step >= 7 ? 1 : 1.4 }}
           transition={{ duration: 0.25 }}

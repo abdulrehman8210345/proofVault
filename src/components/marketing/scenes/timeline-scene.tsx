@@ -30,7 +30,7 @@ export function TimelineScene() {
             className={cn(
               "rounded-md px-2 py-1 font-mono text-[11px] tracking-widest uppercase transition-opacity",
               verified ? "opacity-100" : "opacity-0",
-              broken ? "border border-stamp text-stamp" : "bg-lime text-teal",
+              broken ? "border border-stamp text-stamp-ink" : "bg-lime text-teal",
             )}
           >
             {broken ? "Broken at event 2" : "Intact · 3 events"}
@@ -71,15 +71,15 @@ export function TimelineScene() {
                     #{event.number} · {event.type}
                   </span>
                   {isEdited ? (
-                    <span className="font-mono text-[10px] tracking-widest text-stamp uppercase">Edited</span>
+                    <span className="font-mono text-[10px] tracking-widest text-stamp-ink uppercase">Edited</span>
                   ) : null}
                 </div>
                 <div className="mt-1.5 flex flex-wrap justify-between gap-x-4 font-mono text-[11px] text-teal/65">
                   <span>
                     links to {event.previous}
-                    {isMismatch ? <span className="text-stamp"> ≠ b017…ee63</span> : null}
+                    {isMismatch ? <span className="text-stamp-ink"> ≠ b017…ee63</span> : null}
                   </span>
-                  <span className={cn(isEdited && "font-medium text-stamp")}>
+                  <span className={cn(isEdited && "font-medium text-stamp-ink")}>
                     fingerprint {isEdited && "editedHash" in event ? event.editedHash : event.hash}
                   </span>
                 </div>

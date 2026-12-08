@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 
+import { SkipLink } from "@/components/layout/skip-link";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { SessionGate } from "@/components/layout/session-gate";
@@ -12,14 +13,15 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
+      <SkipLink />
       <AppSidebar />
       <SidebarInset className="bg-background">
         <Topbar />
-        <main className="mx-auto w-full max-w-[1240px] flex-1 p-4 md:p-8">
+        <div id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 p-4 outline-none md:p-8">
           <Suspense fallback={<PageSkeleton />}>
             <SessionGate>{children}</SessionGate>
           </Suspense>
-        </main>
+        </div>
       </SidebarInset>
       <UploadRunner />
       <UploadSheet />

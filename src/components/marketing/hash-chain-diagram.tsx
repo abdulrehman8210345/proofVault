@@ -13,7 +13,7 @@ function ChainBlock({ number, previous, hash, broken }: Block) {
         </div>
         <div className="flex justify-between gap-3">
           <dt className="text-teal/55">fingerprint</dt>
-          <dd className={cn(broken && "font-medium text-stamp")}>{hash}</dd>
+          <dd className={cn(broken && "font-medium text-stamp-ink")}>{hash}</dd>
         </div>
       </dl>
     </li>
@@ -33,7 +33,7 @@ export function HashChainDiagram() {
       </div>
 
       <div className="space-y-3">
-        <p className="font-mono text-xs tracking-widest text-stamp uppercase">2 · Someone edits event 2</p>
+        <p className="font-mono text-xs tracking-widest text-stamp-ink uppercase">2 · Someone edits event 2</p>
         <ol className="grid gap-3 sm:grid-cols-3" aria-label="The same events after an edit">
           <ChainBlock number={1} previous="start" hash="a3f9…10c2" />
           <ChainBlock number={2} previous="a3f9…10c2" hash="b017…ee63" broken />

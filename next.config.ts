@@ -38,7 +38,7 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
-  { key: "Content-Security-Policy-Report-Only", value: buildContentSecurityPolicy() },
+  { key: "Content-Security-Policy", value: buildContentSecurityPolicy() },
   ...(isProduction
     ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
     : []),

@@ -24,7 +24,7 @@ export function AccountDeletionPending({ scheduledFor, signOut }: AccountDeletio
   return (
     <div className="mx-auto w-full max-w-lg">
       <Panel className="space-y-5 p-8 text-center sm:p-10">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-stamp/10 text-stamp">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-stamp/10 text-stamp-ink">
           <Trash2 className="size-6" aria-hidden />
         </span>
         <div className="space-y-2">

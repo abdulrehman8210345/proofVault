@@ -85,7 +85,7 @@ export function ProfileCard({ profile }: { profile: SettingsProfile }) {
               <SelectTrigger id="profile-timezone" className="h-10 w-full rounded-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="max-h-72">
+              <SelectContent>
                 {zones.map((zone) => (
                   <SelectItem key={zone} value={zone}>
                     {zone}

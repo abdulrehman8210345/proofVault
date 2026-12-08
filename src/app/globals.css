@@ -10,6 +10,7 @@
   --color-lime: #c6f432;
   --color-lime-ink: #4a6800;
   --color-stamp: #c9532a;
+  --color-stamp-ink: #ab4420;
   --color-mint: #dcefe3;
   --color-sky: #d8eaee;
   --color-sand: #efe3c9;
@@ -75,7 +76,7 @@
   --secondary: #e7e0ce;
   --secondary-foreground: #0b4f5c;
   --muted: #ece6d6;
-  --muted-foreground: #4e6f76;
+  --muted-foreground: #48676e;
   --accent: #ece6d6;
   --accent-foreground: #0b4f5c;
   --destructive: #b3261e;
@@ -128,5 +129,16 @@
   ::selection {
     background: var(--color-lime);
     color: var(--color-teal);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *:not(.animate-spin)::before,
+  *:not(.animate-spin)::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
