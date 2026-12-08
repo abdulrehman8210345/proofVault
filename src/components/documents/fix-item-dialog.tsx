@@ -58,7 +58,7 @@ export function FixItemDialog({ item, open, onOpenChange, title = "Fix extracted
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit((values) => save.mutate(values))} className="space-y-4" noValidate>
-          <ItemFormFields form={form} />
+          <ItemFormFields form={form} confidence={item.fieldsConfidence} />
           <DialogFooter>
             <Button type="button" variant="outline" className="h-10 rounded-full px-5" disabled={save.isPending} onClick={() => onOpenChange(false)}>
               Cancel

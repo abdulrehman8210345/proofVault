@@ -7,6 +7,7 @@ import { FormField, formFieldDescribedBy } from "@/components/shared/form-field"
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { parseCalendarDate } from "@/lib/deadlines";
+import { REVIEW_CONFIDENCE_THRESHOLD } from "@/lib/constants";
 import { parseAmountToMinorUnits } from "@/lib/money";
 
 import type { DocumentItemDetails } from "@/components/documents/document-types";
@@ -89,7 +90,20 @@ export const EMPTY_ITEM_FORM: ItemFormValues = {
   notes: "",
 };
 
-export function ItemFormFields({ form }: { form: UseFormReturn<ItemFormValues> }) {
+const LOW_CONFIDENCE_HINT = "We were not sure about this. Check it against the receipt.";
+
+export function ItemFormFields({
+  form,
+  confidence,
+}: {
+  form: UseFormReturn<ItemFormValues>;
+  confidence?: Record<string, number> | null;
+}) {
+  const lowConfidence = (key: string): boolean => {
+    const value = confidence?.[key];
+    return typeof value === "number" && value < REVIEW_CONFIDENCE_THRESHOLD;
+  };
+  const flag = (key: string) => (lowConfidence(key) ? { className: "border-amber-400 bg-amber-50/60" } : {});
   const {
     register,
     formState: { errors },
@@ -119,22 +133,22 @@ export function ItemFormFields({ form }: { form: UseFormReturn<ItemFormValues> }
         <FormField label="Serial number" htmlFor="item-serialNumber" error={errors.serialNumber?.message}>
           <Input {...field("serialNumber")} />
         </FormField>
-        <FormField label="Merchant" htmlFor="item-merchant" error={errors.merchant?.message}>
-          <Input {...field("merchant")} />
+        <FormField label="Merchant" htmlFor="item-merchant" error={errors.merchant?.message} hint={lowConfidence("merchant") ? LOW_CONFIDENCE_HINT : undefined}>
+          <Input {...field("merchant")} {...flag("merchant")} />
         </FormField>
-        <FormField label="Purchase date" htmlFor="item-purchaseDate" error={errors.purchaseDate?.message} hint="YYYY-MM-DD">
-          <Input {...field("purchaseDate")} placeholder="2025-03-14" inputMode="numeric" />
+        <FormField label="Purchase date" htmlFor="item-purchaseDate" error={errors.purchaseDate?.message} hint={lowConfidence("purchaseDate") ? LOW_CONFIDENCE_HINT : "YYYY-MM-DD"}>
+          <Input {...field("purchaseDate")} {...flag("purchaseDate")} placeholder="2025-03-14" inputMode="numeric" />
         </FormField>
         <div className="grid grid-cols-[1fr_6rem] gap-3">
-          <FormField label="Price" htmlFor="item-price" error={errors.price?.message}>
-            <Input {...field("price")} placeholder="129.99" inputMode="decimal" />
+          <FormField label="Price" htmlFor="item-price" error={errors.price?.message} hint={lowConfidence("totalAmount") ? LOW_CONFIDENCE_HINT : undefined}>
+            <Input {...field("price")} {...flag("totalAmount")} placeholder="129.99" inputMode="decimal" />
           </FormField>
           <FormField label="Currency" htmlFor="item-currency" error={errors.currency?.message}>
             <Input {...field("currency")} maxLength={3} className="uppercase" />
           </FormField>
         </div>
-        <FormField label="Warranty (months)" htmlFor="item-warrantyMonths" error={errors.warrantyMonths?.message}>
-          <Input {...field("warrantyMonths")} inputMode="numeric" />
+        <FormField label="Warranty (months)" htmlFor="item-warrantyMonths" error={errors.warrantyMonths?.message} hint={lowConfidence("warrantyMonths") ? LOW_CONFIDENCE_HINT : undefined}>
+          <Input {...field("warrantyMonths")} {...flag("warrantyMonths")} inputMode="numeric" />
         </FormField>
         <FormField label="Return window (days)" htmlFor="item-returnWindowDays" error={errors.returnWindowDays?.message}>
           <Input {...field("returnWindowDays")} inputMode="numeric" />

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -39,6 +41,13 @@ export function UploadSheet() {
           ) : null}
           <UploadDropzone compact target={attachTo?.target} />
           <UploadQueueList />
+          <p className="text-xs text-muted-foreground">
+            By uploading you agree that your documents are read by AI providers to extract their details. See the{" "}
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-teal">
+              privacy policy
+            </Link>
+            .
+          </p>
           {hasDone ? (
             <Button variant="ghost" size="sm" onClick={clearDone}>
               Clear finished
