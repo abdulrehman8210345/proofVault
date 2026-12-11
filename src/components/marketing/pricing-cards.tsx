@@ -4,7 +4,17 @@ import Link from "next/link";
 import { PLANS } from "@/lib/marketing-content";
 import { cn } from "@/lib/utils";
 
+import { AuthSwitch } from "./auth-switch";
 import { Reveal } from "./motion/reveal";
+
+function planCtaClasses(highlighted: boolean): string {
+  return cn(
+    "relative mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-full text-base font-medium transition duration-200 hover:-translate-y-0.5",
+    highlighted
+      ? "bg-lime text-teal shadow-glow hover:bg-lime/90"
+      : "border border-teal/25 bg-background text-teal shadow-soft hover:border-teal/50",
+  );
+}
 
 export function PricingCards() {
   return (
@@ -59,17 +69,18 @@ export function PricingCards() {
               ))}
             </ul>
 
-            <Link
-              href="/sign-in"
-              className={cn(
-                "relative mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-full text-base font-medium transition duration-200 hover:-translate-y-0.5",
-                plan.highlighted
-                  ? "bg-lime text-teal shadow-glow hover:bg-lime/90"
-                  : "border border-teal/25 bg-background text-teal shadow-soft hover:border-teal/50",
-              )}
-            >
-              {plan.cta} <span aria-hidden>▸</span>
-            </Link>
+            <AuthSwitch
+              signedOut={
+                <Link href="/sign-in" className={planCtaClasses(plan.highlighted)}>
+                  {plan.cta} <span aria-hidden>▸</span>
+                </Link>
+              }
+              signedIn={
+                <Link href={plan.highlighted ? "/billing" : "/dashboard"} className={planCtaClasses(plan.highlighted)}>
+                  {plan.highlighted ? "Get the Dispute Pack" : "Open your dashboard"} <span aria-hidden>▸</span>
+                </Link>
+              }
+            />
           </article>
         </Reveal>
       ))}

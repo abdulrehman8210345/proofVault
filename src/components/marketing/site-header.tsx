@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AuthSwitch } from "./auth-switch";
 import { Logo } from "./logo";
 import { MobileNav } from "./mobile-nav";
 
@@ -7,6 +8,9 @@ const NAV_LINKS = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/pricing", label: "Pricing" },
 ];
+
+const PRIMARY_LINK =
+  "hidden h-9 items-center gap-2 rounded-full bg-lime px-4 text-sm font-medium text-teal shadow-glow transition hover:bg-lime/85 md:inline-flex";
 
 export function SiteHeader() {
   return (
@@ -28,19 +32,30 @@ export function SiteHeader() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/sign-in"
-            className="hidden rounded-md px-3 py-1.5 font-mono text-[13px] tracking-wide text-teal/75 uppercase transition hover:text-teal sm:block"
-          >
-            Log in
-          </Link>
-          <Link
-            href="/sign-in"
-            className="hidden h-9 items-center gap-2 rounded-full bg-lime px-4 text-sm font-medium text-teal shadow-glow transition hover:bg-lime/85 md:inline-flex"
-          >
-            Get started <span aria-hidden>▸</span>
-          </Link>
-          <MobileNav links={NAV_LINKS} />
+          <AuthSwitch
+            signedOut={
+              <>
+                <Link
+                  href="/sign-in"
+                  className="hidden rounded-md px-3 py-1.5 font-mono text-[13px] tracking-wide text-teal/75 uppercase transition hover:text-teal sm:block"
+                >
+                  Log in
+                </Link>
+                <Link href="/sign-in" className={PRIMARY_LINK}>
+                  Get started <span aria-hidden>▸</span>
+                </Link>
+                <MobileNav links={NAV_LINKS} />
+              </>
+            }
+            signedIn={
+              <>
+                <Link href="/dashboard" className={PRIMARY_LINK}>
+                  Open dashboard <span aria-hidden>▸</span>
+                </Link>
+                <MobileNav links={NAV_LINKS} signedIn />
+              </>
+            }
+          />
         </div>
       </div>
     </header>

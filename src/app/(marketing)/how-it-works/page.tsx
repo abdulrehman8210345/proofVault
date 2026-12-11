@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import type { Metadata } from "next";
 
 import { Box, MonoLabel } from "@/components/marketing/box";
+import { AuthSwitch } from "@/components/marketing/auth-switch";
 import { PrimaryCta } from "@/components/marketing/cta";
 import { HashChainDiagram } from "@/components/marketing/hash-chain-diagram";
 import { Reveal } from "@/components/marketing/motion/reveal";
@@ -130,7 +131,10 @@ export default function HowItWorksPage() {
           ))}
         </ol>
         <div className="mt-10">
-          <PrimaryCta href="/sign-in">Try it with a sample receipt</PrimaryCta>
+          <AuthSwitch
+            signedOut={<PrimaryCta href="/sign-in">Try it with a sample receipt</PrimaryCta>}
+            signedIn={<PrimaryCta href="/documents">Upload a receipt</PrimaryCta>}
+          />
         </div>
       </Section>
     </>

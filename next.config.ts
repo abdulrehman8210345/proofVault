@@ -47,6 +47,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   cacheComponents: true,
+  serverExternalPackages: ["pino", "pino-pretty", "thread-stream"],
   partialPrefetching: true,
   turbopack: {
     rules: {

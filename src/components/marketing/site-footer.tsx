@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AuthSwitch } from "./auth-switch";
 import { Logo } from "./logo";
 
 const COLUMNS = [
@@ -20,6 +21,8 @@ const COLUMNS = [
   },
 ];
 
+const LINK_CLASSES = "text-sm text-ivory/80 transition hover:text-lime";
+
 export function SiteFooter() {
   return (
     <footer className="relative overflow-hidden bg-teal text-ivory">
@@ -39,13 +42,30 @@ export function SiteFooter() {
           <nav key={title} aria-label={title} className="space-y-3">
             <h2 className="font-mono text-xs font-normal tracking-widest text-lime uppercase">{title}</h2>
             <ul className="space-y-2">
-              {links.map(({ href, label }) => (
-                <li key={href + label}>
-                  <Link href={href} className="text-sm text-ivory/80 transition hover:text-lime">
+              {links.map(({ href, label }) => {
+                const link = (
+                  <Link href={href} className={LINK_CLASSES}>
                     {label}
                   </Link>
-                </li>
-              ))}
+                );
+
+                return (
+                  <li key={href + label}>
+                    {href === "/sign-in" ? (
+                      <AuthSwitch
+                        signedOut={link}
+                        signedIn={
+                          <Link href="/dashboard" className={LINK_CLASSES}>
+                            Dashboard
+                          </Link>
+                        }
+                      />
+                    ) : (
+                      link
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </nav>
         ))}

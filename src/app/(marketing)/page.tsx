@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { AskChatDemo, type ChatScenario } from "@/components/marketing/ask-chat-demo";
 import { Box, MonoLabel } from "@/components/marketing/box";
+import { AuthSwitch } from "@/components/marketing/auth-switch";
 import { PrimaryCta, SecondaryCta, TextCta } from "@/components/marketing/cta";
 import { FaqList } from "@/components/marketing/faq-list";
 import { FeatureStack, type FeatureItem } from "@/components/marketing/feature-stack";
@@ -154,7 +155,10 @@ export default function LandingPage() {
               something goes wrong. You approve every word.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <PrimaryCta href="/sign-in">Get started with Google</PrimaryCta>
+              <AuthSwitch
+                signedOut={<PrimaryCta href="/sign-in">Get started with Google</PrimaryCta>}
+                signedIn={<PrimaryCta href="/dashboard">Open your dashboard</PrimaryCta>}
+              />
               <SecondaryCta href="/how-it-works">How it works</SecondaryCta>
             </div>
             <p className="font-mono text-xs tracking-widest text-teal/55 uppercase">
@@ -268,9 +272,18 @@ export default function LandingPage() {
                 Upload your first receipt in <Marker>a minute</Marker>
               </h2>
             </div>
-            <PrimaryCta href="/sign-in" className="shrink-0">
-              Get started free
-            </PrimaryCta>
+            <AuthSwitch
+              signedOut={
+                <PrimaryCta href="/sign-in" className="shrink-0">
+                  Get started free
+                </PrimaryCta>
+              }
+              signedIn={
+                <PrimaryCta href="/dashboard" className="shrink-0">
+                  Open your dashboard
+                </PrimaryCta>
+              }
+            />
           </div>
         </Reveal>
       </section>
