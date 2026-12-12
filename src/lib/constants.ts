@@ -42,6 +42,8 @@ export const ASK_STEP_TIMEOUT_MS = 15_000;
 export const ASK_HISTORY_MESSAGES = 4;
 export const MAX_QUERY_REWRITES = 1;
 
+export const CHECKOUT_SESSION_MINUTES = 31;
+
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 export const MAX_FILES_PER_BATCH = 10;
 

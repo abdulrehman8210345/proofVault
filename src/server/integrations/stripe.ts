@@ -3,6 +3,7 @@ import "server-only";
 import Stripe from "stripe";
 
 import { env } from "@/env";
+import { CHECKOUT_SESSION_MINUTES } from "@/lib/constants";
 import { ProviderError, ValidationError } from "@/server/errors";
 
 let client: Stripe | null = null;
@@ -40,6 +41,7 @@ export async function createDisputePackCheckout({
       line_items: [{ price: env.STRIPE_PRICE_DISPUTE_PACK, quantity: 1 }],
       client_reference_id: userId,
       customer_email: customerEmail,
+      expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_SESSION_MINUTES * 60,
       metadata: { purchaseId },
       success_url: `${env.APP_URL}/billing?checkout=success`,
       cancel_url: `${env.APP_URL}/billing?checkout=cancelled`,

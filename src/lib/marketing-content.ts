@@ -13,7 +13,7 @@ import {
 
 import { DISPUTE_PACK_BONUS, FREE_PLAN_LIMITS } from "@/lib/constants";
 
-export const DISPUTE_PACK_PRICE = "$19";
+export const DISPUTE_PACK_PRICE = "$5";
 
 export type Plan = {
   name: string;

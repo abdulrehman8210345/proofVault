@@ -7,6 +7,7 @@ import {
   WebhookEventStatus,
   type UsageMetric,
 } from "@/generated/prisma/enums";
+import { CHECKOUT_SESSION_MINUTES } from "@/lib/constants";
 import { prisma } from "@/server/db/client";
 import type { DbClient } from "@/server/db/transaction";
 
@@ -71,9 +72,16 @@ export function findPurchaseByPaymentIntent(paymentIntentId: string, db: DbClien
   return db.purchase.findFirst({ where: { stripePaymentIntentId: paymentIntentId } });
 }
 
+const ABANDONED_CHECKOUT_AFTER_MS = CHECKOUT_SESSION_MINUTES * 60 * 1000;
+
 export function listPurchases(userId: string, limit: number, db: DbClient = prisma) {
+  const abandonedBefore = new Date(Date.now() - ABANDONED_CHECKOUT_AFTER_MS);
+
   return db.purchase.findMany({
-    where: { userId },
+    where: {
+      userId,
+      OR: [{ status: { not: PurchaseStatus.PENDING } }, { createdAt: { gte: abandonedBefore } }],
+    },
     orderBy: { createdAt: "desc" },
     take: limit,
   });
