@@ -22,6 +22,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { AddRoomDialog } from "./add-room-dialog";
 import { CaseDialog } from "./case-dialog";
 import { CASE_TYPE_LABELS, isActiveComparison, isPhotoInFlight, type CaseDetail } from "./case-types";
+import { CaseDocuments } from "./case-documents";
 import { FindingsPanel } from "./findings-panel";
 import { RoomCard } from "./room-card";
 import { UnassignedPhotos } from "./unassigned-photos";
@@ -59,7 +60,8 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
       (data) =>
         data
           ? data.comparisons.some((comparison) => isActiveComparison(comparison.status)) ||
-            data.photos.some((photo) => isPhotoInFlight(photo.status) && photo.status !== "PENDING_UPLOAD")
+            data.photos.some((photo) => isPhotoInFlight(photo.status) && photo.status !== "PENDING_UPLOAD") ||
+            data.documents.some((document) => isPhotoInFlight(document.status) && document.status !== "PENDING_UPLOAD")
           : false,
       POLL_INTERVAL_MS,
     ),
@@ -206,6 +208,8 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
           {disputeHint && readiness.isReady ? <p className="text-sm text-muted-foreground">{disputeHint}</p> : null}
         </Panel>
       ) : null}
+
+      <CaseDocuments caseId={caseId} title={rentalCase.title} documents={detail.documents} />
 
       <section className="space-y-4" aria-labelledby="case-rooms">
         <div className="flex items-center justify-between gap-3">

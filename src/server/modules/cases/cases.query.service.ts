@@ -1,5 +1,6 @@
 import "server-only";
 
+import { DocumentKind } from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
 
 import { getCaseOverview, listPhotos } from "./cases.service";
@@ -34,14 +35,20 @@ export async function listCasesWithCounts(userId: string) {
 }
 
 export async function getCaseDetail(userId: string, caseId: string) {
-  const [overview, photos, comparisonData] = await Promise.all([
+  const [overview, photos, comparisonData, documents] = await Promise.all([
     getCaseOverview(userId, caseId),
     listPhotos(userId, caseId),
     listComparisons(userId, caseId),
+    prisma.document.findMany({
+      where: { userId, caseId, deletedAt: null, kind: { not: DocumentKind.PHOTO } },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, kind: true, status: true, originalFilename: true, sizeBytes: true },
+    }),
   ]);
 
   return {
     case: overview.case,
+    documents,
     rooms: overview.rooms,
     unassignedPhotos: overview.unassignedPhotos,
     readiness: overview.readiness,

@@ -1,5 +1,6 @@
 import type {
   CaseType,
+  DocumentKind,
   ComparisonStatus,
   DocumentStatus,
   FindingDecision,
@@ -76,8 +77,17 @@ export type CaseComparison = {
   findings: CaseFinding[];
 };
 
+export type CaseDocument = {
+  id: string;
+  kind: DocumentKind;
+  status: DocumentStatus;
+  originalFilename: string;
+  sizeBytes: number;
+};
+
 export type CaseDetail = {
   case: CaseCore;
+  documents: CaseDocument[];
   rooms: CaseRoom[];
   unassignedPhotos: number;
   readiness: { isReady: boolean; missing: string[] };
