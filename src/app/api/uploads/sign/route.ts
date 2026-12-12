@@ -9,7 +9,7 @@ export const POST = route(async (request: Request) => {
   const user = await requireUser();
   const { files } = await parseJsonBody(request, signUploadsSchema);
 
-  const uploads = await requestUploadUrls(user.id, files);
+  const result = await requestUploadUrls(user.id, files);
 
-  return NextResponse.json({ uploads });
+  return NextResponse.json(result);
 });

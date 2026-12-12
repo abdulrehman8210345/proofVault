@@ -19,7 +19,7 @@ import { UploadQueueList } from "./upload-queue-list";
 export function UploadSheet() {
   const open = useUiStore((state) => state.uploadSheetOpen);
   const setOpen = useUiStore((state) => state.setUploadSheetOpen);
-  const hasDone = useUploadStore((state) => state.queue.some((entry) => entry.status === "done"));
+  const hasDone = useUploadStore((state) => state.queue.some((entry) => entry.status === "done" || entry.status === "duplicate"));
   const clearDone = useUploadStore((state) => state.clearDone);
   const attachTo = useUiStore((state) => state.uploadSheetTarget);
 

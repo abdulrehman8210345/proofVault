@@ -13,7 +13,7 @@ export function UploadButton({ label = "Upload", className, ...props }: UploadBu
   const openSheet = useUiStore((state) => state.openUploadSheet);
   const active = useUploadStore(
     (state) =>
-      state.queue.filter((entry) => entry.status !== "done" && entry.status !== "error").length,
+      state.queue.filter((entry) => entry.status !== "done" && entry.status !== "duplicate" && entry.status !== "error").length,
   );
 
   return (

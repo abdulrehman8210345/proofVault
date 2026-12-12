@@ -7,6 +7,7 @@ export type UploadStatus =
   | "uploading"
   | "finalizing"
   | "done"
+  | "duplicate"
   | "error";
 
 export type UploadTarget = {
@@ -71,5 +72,8 @@ export const useUploadStore = create<UploadState>()((set) => ({
       queue: update(state.queue, localId, { status: "queued", progress: 0, error: undefined }),
     })),
 
-  clearDone: () => set((state) => ({ queue: state.queue.filter((entry) => entry.status !== "done") })),
+  clearDone: () =>
+    set((state) => ({
+      queue: state.queue.filter((entry) => entry.status !== "done" && entry.status !== "duplicate"),
+    })),
 }));

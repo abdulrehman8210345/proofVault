@@ -25,6 +25,23 @@ export async function createPendingDocuments(
   });
 }
 
+export function findExistingDocumentsBySha256(
+  userId: string,
+  hashes: string[],
+  db: DbClient = prisma,
+) {
+  return db.document.findMany({
+    where: {
+      userId,
+      sha256: { in: hashes },
+      deletedAt: null,
+      status: { notIn: [DocumentStatus.PENDING_UPLOAD, DocumentStatus.FAILED] },
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, sha256: true },
+  });
+}
+
 export type NewAttachmentDocument = Omit<Prisma.DocumentCreateManyInput, "status" | "source">;
 
 export async function createAttachmentDocuments(

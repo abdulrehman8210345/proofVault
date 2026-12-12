@@ -43,6 +43,7 @@ import {
   caseBelongsToUser,
   createPendingDocuments,
   findDocumentForUser,
+  findExistingDocumentsBySha256,
   isDocumentPartOfSentClaim,
   itemBelongsToUser,
   markDocumentDeleted,
@@ -76,12 +77,41 @@ async function assertLinksBelongToUser(userId: string, files: LinkedIds[]): Prom
   if (results.includes(false)) throw new NotFoundError();
 }
 
+export type DuplicateUpload = { sha256: string; documentId: string };
+
+export type UploadUrlsResult = { uploads: SignedDocumentUpload[]; duplicates: DuplicateUpload[] };
+
+function hasLinkTarget(file: LinkedIds): boolean {
+  return Boolean(file.itemId || file.caseId || file.roomId);
+}
+
+async function findDuplicates(userId: string, files: UploadFileInput[]): Promise<DuplicateUpload[]> {
+  const unlinked = files.filter((file) => !hasLinkTarget(file));
+  if (unlinked.length === 0) return [];
+
+  const existing = await findExistingDocumentsBySha256(
+    userId,
+    unlinked.map((file) => file.sha256),
+  );
+  const firstBySha = new Map<string, string>();
+  for (const document of existing) {
+    if (!firstBySha.has(document.sha256)) firstBySha.set(document.sha256, document.id);
+  }
+
+  return [...firstBySha].map(([sha256, documentId]) => ({ sha256, documentId }));
+}
+
 export async function requestUploadUrls(
   userId: string,
-  files: UploadFileInput[],
-): Promise<SignedDocumentUpload[]> {
+  requested: UploadFileInput[],
+): Promise<UploadUrlsResult> {
   await enforceRateLimit(userId, "UPLOAD_SIGN");
-  await assertLinksBelongToUser(userId, files);
+  await assertLinksBelongToUser(userId, requested);
+
+  const duplicates = await findDuplicates(userId, requested);
+  const duplicateHashes = new Set(duplicates.map((duplicate) => duplicate.sha256));
+  const files = requested.filter((file) => hasLinkTarget(file) || !duplicateHashes.has(file.sha256));
+  if (files.length === 0) return { uploads: [], duplicates };
 
   const quota = await consumeQuota({
     userId,
@@ -152,7 +182,7 @@ export async function requestUploadUrls(
     "Upload URLs issued",
   );
 
-  return Promise.all(
+  const signed = await Promise.all(
     uploads.map(async ({ documentId, storageKey, file }) => ({
       documentId,
       ...(await createUploadUrl({
@@ -162,6 +192,8 @@ export async function requestUploadUrls(
       })),
     })),
   );
+
+  return { uploads: signed, duplicates };
 }
 
 export async function completeUpload(

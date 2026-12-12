@@ -15,20 +15,21 @@ const STATUS_LABEL: Record<UploadStatus, string> = {
   uploading: "Uploading",
   finalizing: "Finishing",
   done: "Uploaded",
+  duplicate: "Already in your vault",
   error: "Failed",
 };
 
 function QueueRow({ entry }: { entry: UploadEntry }) {
   const remove = useUploadStore((state) => state.remove);
   const retry = useUploadStore((state) => state.retry);
-  const working = entry.status !== "done" && entry.status !== "error" && entry.status !== "queued";
-  const removable = entry.status === "queued" || entry.status === "error" || entry.status === "done";
+  const working = !["done", "duplicate", "error", "queued"].includes(entry.status);
+  const removable = entry.status === "queued" || entry.status === "error" || entry.status === "done" || entry.status === "duplicate";
 
   return (
     <li className="space-y-2 rounded-xl border border-teal/10 bg-card px-3 py-2.5">
       <div className="flex items-center gap-3">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal/10 text-teal">
-          {entry.status === "done" ? (
+          {entry.status === "done" || entry.status === "duplicate" ? (
             <CircleCheck className="size-4" aria-hidden />
           ) : entry.status === "error" ? (
             <CircleX className="size-4 text-destructive" aria-hidden />
@@ -44,7 +45,7 @@ function QueueRow({ entry }: { entry: UploadEntry }) {
             {formatBytes(entry.file.size)} · {STATUS_LABEL[entry.status]}
           </p>
         </div>
-        {entry.status === "done" && entry.documentId ? (
+        {(entry.status === "done" || entry.status === "duplicate") && entry.documentId ? (
           <Button asChild variant="ghost" size="sm">
             <Link href={`/documents/${entry.documentId}`}>Open</Link>
           </Button>

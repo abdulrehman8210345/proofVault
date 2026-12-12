@@ -17,6 +17,7 @@ const MAX_CONCURRENT_UPLOADS = 3;
 const WATCH_INTERVAL_MS = 4000;
 const WATCH_GIVE_UP_MS = 3 * 60_000;
 const FINISHED_STATUSES = new Set(["READY", "NEEDS_REVIEW", "FAILED"]);
+const SETTLED_STATUSES = new Set(["done", "duplicate", "error"]);
 const ACTIVE_STATUSES = new Set(["hashing", "signing", "uploading", "finalizing"]);
 
 type SignedUpload = { documentId: string; uploadUrl: string; headers: Record<string, string> };
@@ -30,7 +31,10 @@ async function runUpload(entry: UploadEntry) {
     const sha256 = await sha256Hex(file);
 
     setStatus(localId, "signing");
-    const { uploads } = await apiFetch<{ uploads: SignedUpload[] }>("/api/uploads/sign", {
+    const { uploads, duplicates } = await apiFetch<{
+      uploads: SignedUpload[];
+      duplicates: Array<{ sha256: string; documentId: string }>;
+    }>("/api/uploads/sign", {
       method: "POST",
       body: {
         files: [
@@ -45,6 +49,10 @@ async function runUpload(entry: UploadEntry) {
       },
     });
     const signed = uploads[0];
+    if (!signed) {
+      setStatus(localId, "duplicate", { documentId: duplicates[0]?.documentId });
+      return;
+    }
 
     setStatus(localId, "uploading", { documentId: signed.documentId });
     await putWithProgress(signed.uploadUrl, signed.headers, file, (fraction) =>
@@ -147,7 +155,7 @@ export function UploadRunner() {
     function warnBeforeLeaving(event: BeforeUnloadEvent) {
       const busy = useUploadStore
         .getState()
-        .queue.some((entry) => entry.status !== "done" && entry.status !== "error");
+        .queue.some((entry) => !SETTLED_STATUSES.has(entry.status));
       if (busy) event.preventDefault();
     }
     window.addEventListener("beforeunload", warnBeforeLeaving);
