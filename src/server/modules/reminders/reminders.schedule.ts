@@ -1,6 +1,6 @@
 import { ItemStatus, ReminderType } from "@/generated/prisma/enums";
 import { REMINDER_OFFSETS_DAYS } from "@/lib/constants";
-import { shiftCalendarDays, startOfTodayUtc } from "@/lib/deadlines";
+import { shiftCalendarDays } from "@/lib/deadlines";
 
 export type SchedulableItem = {
   id: string;
@@ -22,7 +22,7 @@ const DEADLINES = [
 
 export function planReminders(
   item: SchedulableItem,
-  today: Date = startOfTodayUtc(),
+  today: Date,
 ): PlannedReminder[] {
   if (item.status !== ItemStatus.ACTIVE) return [];
 

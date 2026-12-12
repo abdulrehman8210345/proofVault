@@ -3,7 +3,8 @@ import "server-only";
 import { cache } from "react";
 
 import { DocumentStatus } from "@/generated/prisma/enums";
-import { daysBetween, shiftCalendarDays, startOfTodayUtc, toCalendarString } from "@/lib/deadlines";
+import { daysBetween, shiftCalendarDays, toCalendarString } from "@/lib/deadlines";
+import { getUserToday } from "@/server/modules/users/user-today";
 import { getEntitlements, type Entitlements } from "@/server/modules/billing/billing.entitlements";
 import { listUpcoming } from "@/server/modules/reminders/reminders.service";
 
@@ -73,7 +74,7 @@ function collectDeadlines(
 }
 
 export async function getDashboard(userId: string): Promise<DashboardData> {
-  const today = startOfTodayUtc();
+  const today = await getUserToday(userId);
   const [activeItems, documents, openClaimCount, waitingOnUser, toReview, failed, itemsWithDeadlines, recentDocuments, openClaims, reminders, entitlements] =
     await Promise.all([
       countActiveItems(userId),

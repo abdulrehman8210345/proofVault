@@ -21,6 +21,10 @@ export const updateProfileSchema = z
   .partial()
   .refine((value) => Object.keys(value).length > 0, "Nothing to update.");
 
+export const detectTimeZoneSchema = z.object({
+  timezone: z.string().refine(isValidTimeZone, "Unknown time zone."),
+});
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 export const evidenceReportQuerySchema = z

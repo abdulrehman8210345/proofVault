@@ -6,7 +6,10 @@ import { ACCOUNT_DELETION_GRACE_DAYS } from "@/lib/constants";
 import type { UpdateProfileInput } from "@/lib/validators/user.schema";
 import { ConflictError, NotFoundError, ProviderError } from "@/server/errors";
 import { inngest } from "@/server/inngest/client";
-import { userDeletionRequested, userExportRequested } from "@/server/inngest/events";
+import {
+  userDeletionRequested,
+  userExportRequested,
+} from "@/server/inngest/events";
 import { createLogger } from "@/server/logger";
 import { buildInboxAddress } from "@/server/modules/inbound-email/inbound-email.service";
 import { rescheduleRemindersForUser } from "@/server/modules/reminders/reminders.service";
@@ -15,6 +18,7 @@ import { enforceRateLimit } from "@/server/security/rate-limit";
 import {
   clearDeletionRequest,
   findInboxToken,
+  findTimeZone,
   findProfile,
   markDeletionRequested,
   replaceInboxToken,
@@ -49,7 +53,10 @@ export async function getInboxAddress(userId: string): Promise<InboxAddress> {
 export async function rotateInboxToken(userId: string): Promise<InboxAddress> {
   await enforceRateLimit(userId, "MUTATION");
   const user = await replaceInboxToken(userId, randomUUID());
-  createLogger({ module: "users", userId }).info({ event: "users.inbox_token_rotated" }, "Inbox token rotated");
+  createLogger({ module: "users", userId }).info(
+    { event: "users.inbox_token_rotated" },
+    "Inbox token rotated",
+  );
 
   return { address: buildInboxAddress(user.inboxToken) };
 }
@@ -69,7 +76,10 @@ export async function getProfile(userId: string): Promise<Profile> {
   };
 }
 
-export async function updateProfile(userId: string, input: UpdateProfileInput): Promise<void> {
+export async function updateProfile(
+  userId: string,
+  input: UpdateProfileInput,
+): Promise<void> {
   await enforceRateLimit(userId, "MUTATION");
 
   const before = await findProfile(userId);
@@ -77,11 +87,26 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
 
   await updateProfileFields(userId, input);
 
-  const turnedOn = input.emailRemindersEnabled === true && !before.emailRemindersEnabled;
+  const turnedOn =
+    input.emailRemindersEnabled === true && !before.emailRemindersEnabled;
   if (turnedOn) await rescheduleRemindersForUser(userId);
 }
 
-export async function requestDataExport(userId: string): Promise<{ exportId: string }> {
+export async function adoptDeviceTimeZone(
+  userId: string,
+  timezone: string,
+): Promise<boolean> {
+  const current = await findTimeZone(userId);
+  if (current !== "UTC" || timezone === "UTC") return false;
+
+  await updateProfileFields(userId, { timezone });
+  await rescheduleRemindersForUser(userId);
+  return true;
+}
+
+export async function requestDataExport(
+  userId: string,
+): Promise<{ exportId: string }> {
   await enforceRateLimit(userId, "MUTATION");
 
   const exportId = randomUUID();
@@ -98,7 +123,9 @@ export async function requestDataExport(userId: string): Promise<{ exportId: str
   return { exportId };
 }
 
-export async function requestAccountDeletion(userId: string): Promise<{ scheduledFor: Date }> {
+export async function requestAccountDeletion(
+  userId: string,
+): Promise<{ scheduledFor: Date }> {
   await enforceRateLimit(userId, "MUTATION");
 
   const requestedAt = new Date();
@@ -108,7 +135,10 @@ export async function requestAccountDeletion(userId: string): Promise<{ schedule
 
   try {
     await inngest.send(
-      userDeletionRequested.create({ userId, requestedAt: requestedAt.toISOString() }),
+      userDeletionRequested.create({
+        userId,
+        requestedAt: requestedAt.toISOString(),
+      }),
     );
   } catch (error) {
     await clearDeletionRequest(userId, new Date(0));
@@ -123,7 +153,9 @@ export async function requestAccountDeletion(userId: string): Promise<{ schedule
 }
 
 export async function cancelAccountDeletion(userId: string): Promise<void> {
-  const stillInGrace = new Date(Date.now() - ACCOUNT_DELETION_GRACE_DAYS * DAY_MS);
+  const stillInGrace = new Date(
+    Date.now() - ACCOUNT_DELETION_GRACE_DAYS * DAY_MS,
+  );
   if (!(await clearDeletionRequest(userId, stillInGrace))) {
     throw new ConflictError("There is no account deletion to cancel.");
   }

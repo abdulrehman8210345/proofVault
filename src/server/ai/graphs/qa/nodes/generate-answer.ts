@@ -3,7 +3,8 @@ import "server-only";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import type { LangGraphRunnableConfig } from "@langchain/langgraph";
 
-import { startOfTodayUtc, toCalendarString } from "@/lib/deadlines";
+import { toCalendarString } from "@/lib/deadlines";
+import { getUserToday } from "@/server/modules/users/user-today";
 import { KIND_LABELS } from "@/server/ai/chunking/chunk-header";
 import { assignMarkers } from "@/server/ai/citations";
 import {
@@ -39,7 +40,7 @@ export async function generateAnswer(
         )
       : "<context>\nNo sources were found.\n</context>";
 
-  const today = toCalendarString(startOfTodayUtc()) ?? "";
+  const today = toCalendarString(await getUserToday(state.userId)) ?? "";
   const question = state.standaloneQuestion || state.question;
 
   const result = await streamAnswerText({

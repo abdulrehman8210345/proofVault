@@ -3,9 +3,10 @@ import "server-only";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 
-import { startOfTodayUtc, toCalendarString } from "@/lib/deadlines";
+import { toCalendarString } from "@/lib/deadlines";
 import { computeItemDateFacts, type ItemDateFacts } from "@/lib/item-date-facts";
 import { findItemForUser } from "@/server/modules/items/items.repository";
+import { getUserToday } from "@/server/modules/users/user-today";
 
 import { readToolUserId } from "./tool-context";
 
@@ -15,10 +16,11 @@ export type ItemDatesResult =
 
 export const lookupItemDatesTool = tool(
   async ({ itemId }, config): Promise<ItemDatesResult> => {
-    const item = await findItemForUser(readToolUserId(config), itemId);
+    const userId = readToolUserId(config);
+    const item = await findItemForUser(userId, itemId);
     if (!item) return { found: false };
 
-    const today = startOfTodayUtc();
+    const today = await getUserToday(userId);
     return {
       found: true,
       itemId: item.id,

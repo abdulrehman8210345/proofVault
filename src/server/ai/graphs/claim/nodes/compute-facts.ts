@@ -1,6 +1,7 @@
 import "server-only";
 
-import { daysBetween, parseCalendarDate, startOfTodayUtc, toCalendarString } from "@/lib/deadlines";
+import { daysBetween, parseCalendarDate, toCalendarString } from "@/lib/deadlines";
+import { getUserToday } from "@/server/modules/users/user-today";
 import { computeItemDateFacts } from "@/lib/item-date-facts";
 
 import type { ClaimContext, ClaimFacts, ClaimStateType, ClaimStateUpdate } from "../claim.state";
@@ -22,8 +23,8 @@ export function computeClaimFacts(context: ClaimContext, today: Date): ClaimFact
   };
 }
 
-export function computeFacts(state: ClaimStateType): ClaimStateUpdate {
+export async function computeFacts(state: ClaimStateType): Promise<ClaimStateUpdate> {
   if (!state.context) throw new Error("compute-facts ran before load-context");
 
-  return { facts: computeClaimFacts(state.context, startOfTodayUtc()) };
+  return { facts: computeClaimFacts(state.context, await getUserToday(state.userId)) };
 }

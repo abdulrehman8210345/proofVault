@@ -7,9 +7,9 @@ import {
   computeWarrantyEndsAt,
   parseCalendarDate,
   shiftCalendarDays,
-  startOfTodayUtc,
   toCalendarString,
 } from "@/lib/deadlines";
+import { getUserToday } from "@/server/modules/users/user-today";
 import {
   createItemSchema,
   listItemsSchema,
@@ -284,7 +284,7 @@ export function updateItem(userId: string, input: UpdateItemInput) {
 export async function listItems(userId: string, input: ListItemsInput = {}) {
   const { status, search, expiringWithinDays, limit, cursor } = listItemsSchema.parse(input);
 
-  const today = startOfTodayUtc();
+  const today = await getUserToday(userId);
   const rows = await listItemsForUser({
     userId,
     status,

@@ -2,7 +2,8 @@ import "server-only";
 
 import { env } from "@/env";
 import { ItemStatus, ReminderStatus, ReminderType } from "@/generated/prisma/enums";
-import { daysBetween, startOfTodayUtc } from "@/lib/deadlines";
+import { daysBetween } from "@/lib/deadlines";
+import { getUserToday } from "@/server/modules/users/user-today";
 import { prisma } from "@/server/db/client";
 import { withTransaction, type DbClient } from "@/server/db/transaction";
 import { NotFoundError } from "@/server/errors";
@@ -49,7 +50,7 @@ async function syncReminders(
   db: DbClient,
   reviveCancelled = false,
 ): Promise<void> {
-  const planned = planReminders(item);
+  const planned = planReminders(item, await getUserToday(item.userId));
   const existing = await findRemindersForItem(item.userId, item.id, db);
   const existingByKey = new Map(existing.map((reminder) => [reminder.dedupeKey, reminder]));
   const plannedKeys = new Set(planned.map((reminder) => reminder.dedupeKey));
@@ -158,7 +159,7 @@ export async function prepareReminderEmail(reminderId: string): Promise<PrepareR
     return { send: false, reason: "notifications-off" };
   }
 
-  const today = startOfTodayUtc();
+  const today = await getUserToday(reminder.userId);
   const deadline = item ? readDeadline(reminder.type, item) : null;
 
   if (!item || item.status !== ItemStatus.ACTIVE || !deadline?.date || deadline.date < today) {
