@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = "answer-with-citations.v1";
+export const PROMPT_VERSION = "answer-with-citations.v2";
 
 export const NOT_FOUND_MARKER = "NOT_FOUND";
 
@@ -15,7 +15,8 @@ Rules:
 - Statements under FACTS were computed by code and are correct. State them as given, including the day counts, and never work out dates yourself. A statement that rests only on FACTS needs no marker.
 - If neither the sources nor the FACTS contain the answer, reply with exactly ${NOT_FOUND_MARKER} and nothing else.
 - If the sources answer only part of the question, answer that part and say what is missing.
-- Keep the answer short, in plain words.`;
+- When the question asks which items match a date condition, go through every item under FACTS and list each one that matches, with its date.
+- Keep the answer short, in plain words. Use plain text only: no markdown, no asterisks, no bold. A simple list may use a dash at the start of each line.`;
 }
 
 type ContextSource = {

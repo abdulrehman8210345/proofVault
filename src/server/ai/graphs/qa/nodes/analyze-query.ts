@@ -22,7 +22,7 @@ const logger = createLogger({ module: "analyze-query-node" });
 
 const MAX_HISTORY_MESSAGE_CHARACTERS = 400;
 const DATE_QUESTION_PATTERN =
-  /\b(still|days?( are| is)? left|how many days|time left|expire[sd]?|expiry|until when|how long (is|left)|deadline|valid until|covered now)\b/i;
+  /\b(still|days?( are| is)? left|how many days|time left|expire[sd]?|expiry|until when|how long (is|left)|deadline|valid until|covered now|clos(e|es|ing)|next (week|month)|this (week|month))\b/i;
 
 export function looksLikeDateQuestion(question: string): boolean {
   return DATE_QUESTION_PATTERN.test(question);

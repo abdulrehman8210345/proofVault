@@ -19,7 +19,7 @@ import type { QaStateType, QaStateUpdate } from "../qa.state";
 
 const logger = createLogger({ module: "grade-documents-node" });
 
-const MAX_PASSAGE_CHARACTERS = 500;
+const MAX_PASSAGE_CHARACTERS = 1400;
 
 function formatPassages(hits: SearchHit[]): string {
   const passages = hits.map(
