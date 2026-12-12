@@ -29,7 +29,9 @@ const storedReceiptExtractionSchema = z.object({
   }),
 });
 
-export type StoredReceiptExtraction = z.infer<typeof storedReceiptExtractionSchema>;
+export type StoredReceiptExtraction = z.infer<
+  typeof storedReceiptExtractionSchema
+>;
 
 export type ItemDraft = {
   name: string;
@@ -39,13 +41,24 @@ export type ItemDraft = {
   priceMinor: number | null;
 };
 
-export function readReceiptExtraction(extraction: unknown): StoredReceiptExtraction | null {
+export function readReceiptExtraction(
+  extraction: unknown,
+): StoredReceiptExtraction | null {
   const parsed = storedReceiptExtractionSchema.safeParse(extraction);
   return parsed.success ? parsed.data : null;
 }
 
-export function buildItemDrafts(fields: StoredReceiptExtraction["fields"]): ItemDraft[] {
-  const { lineItems, merchant, totalAmountMinor } = fields;
+const NON_PRODUCT_LINE =
+  /^(standard |express |free |home )?(delivery|shipping|postage|freight|handling|packaging|service charge|sales tax|tax|vat|gst|tip|gratuity|discount|coupon|surcharge)\b/i;
+
+export function buildItemDrafts(
+  fields: StoredReceiptExtraction["fields"],
+): ItemDraft[] {
+  const { merchant, totalAmountMinor } = fields;
+  const productLines = fields.lineItems.filter(
+    (line) => !NON_PRODUCT_LINE.test(line.name.trim()),
+  );
+  const lineItems = productLines.length > 0 ? productLines : fields.lineItems;
 
   if (lineItems.length === 0) {
     return merchant

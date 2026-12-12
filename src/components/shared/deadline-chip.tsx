@@ -1,7 +1,7 @@
 import { CalendarClock, CalendarX2 } from "lucide-react";
 
 import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
-import { daysBetween, parseCalendarDate, startOfTodayUtc } from "@/lib/deadlines";
+import { daysBetween, parseCalendarDate, startOfTodayLocal } from "@/lib/deadlines";
 
 const SOON_DAYS = 7;
 const UPCOMING_DAYS = 30;
@@ -29,7 +29,7 @@ export function DeadlineChip({ date, noun = "Deadline", labelled = false, hideWh
   const deadline = parseCalendarDate(date?.slice(0, 10));
   if (!deadline) return null;
 
-  const daysLeft = daysBetween(startOfTodayUtc(), deadline);
+  const daysLeft = daysBetween(startOfTodayLocal(), deadline);
   if (hideWhenEnded && daysLeft < 0) return null;
 
   const described = describe(daysLeft, noun);

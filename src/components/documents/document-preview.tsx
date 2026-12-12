@@ -1,4 +1,4 @@
-import { Download, FileText, Mail } from "lucide-react";
+import { Download, ExternalLink, FileText, Mail } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -7,7 +7,8 @@ import type { DocumentDetail } from "./document-types";
 
 export function DocumentPreview({ document, page }: { document: DocumentDetail; page?: number | null }) {
   const inlineSrc = `${downloadHref(document.id)}?inline=1`;
-  const pdfSrc = page ? `${inlineSrc}#page=${page}` : inlineSrc;
+  const pdfViewerOptions = ["toolbar=0", "navpanes=0", "scrollbar=0", "view=FitH", ...(page ? [`page=${page}`] : [])];
+  const pdfSrc = `${inlineSrc}#${pdfViewerOptions.join("&")}`;
   const unavailable = document.status === "PENDING_UPLOAD";
 
   if (!unavailable && document.mimeType.startsWith("image/")) {
@@ -21,11 +22,20 @@ export function DocumentPreview({ document, page }: { document: DocumentDetail; 
 
   if (!unavailable && document.mimeType === "application/pdf") {
     return (
-      <iframe
-        src={pdfSrc}
-        title={`Preview of ${document.originalFilename}`}
-        className="h-[70dvh] w-full rounded-2xl border border-teal/15 bg-muted/40"
-      />
+      <div className="space-y-2">
+        <div className="overflow-hidden rounded-2xl border border-teal/15 bg-muted/40">
+          <iframe src={pdfSrc} title={`Preview of ${document.originalFilename}`} className="block h-[70dvh] w-full" />
+        </div>
+        <a
+          href={inlineSrc}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm text-teal hover:underline"
+        >
+          <ExternalLink className="size-3.5" aria-hidden />
+          Open full size in a new tab
+        </a>
+      </div>
     );
   }
 

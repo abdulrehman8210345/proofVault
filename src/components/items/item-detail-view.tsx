@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ReportDownloadButton } from "@/components/timeline/report-download";
 import { isApiError } from "@/lib/api/api-error";
 import { apiFetch } from "@/lib/api/client";
-import { formatBytes, formatDate } from "@/lib/format";
+import { formatBytes, formatDate, pluralize } from "@/lib/format";
 import { DOCUMENT_KIND_LABELS, REMINDER_TYPE_LABELS } from "@/lib/labels";
 import { formatMinorUnits } from "@/lib/money";
 import { queryKeys } from "@/lib/query/query-keys";
@@ -28,6 +28,17 @@ import { useUiStore } from "@/stores/ui-store";
 import type { ItemDetail } from "./item-types";
 
 const REMINDER_STATUS_LABEL = { PENDING: "Scheduled", SENT: "Sent", CANCELLED: "Cancelled", FAILED: "Failed" } as const;
+
+function reminderLabel(reminder: ItemDetail["reminders"][number], item: ItemDetail): string {
+  const base = REMINDER_TYPE_LABELS[reminder.type];
+  const deadline = reminder.type === "WARRANTY_EXPIRY" ? item.warrantyEndsAt : reminder.type === "RETURN_DEADLINE" ? item.returnDeadline : null;
+  if (!deadline) return base;
+
+  const leadDays = Math.round(
+    (new Date(deadline.slice(0, 10)).getTime() - new Date(reminder.remindAt.slice(0, 10)).getTime()) / 86_400_000,
+  );
+  return leadDays > 0 ? `${base} in ${pluralize(leadDays, "day")}` : base;
+}
 
 function DetailRow({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -259,7 +270,7 @@ export function ItemDetailView({ itemId }: { itemId: string }) {
               <ul className="divide-y divide-teal/10">
                 {item.reminders.map((reminder) => (
                   <li key={reminder.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                    <span>{REMINDER_TYPE_LABELS[reminder.type]}</span>
+                    <span>{reminderLabel(reminder, item)}</span>
                     <span className="text-muted-foreground">
                       {formatDate(reminder.remindAt)} · {REMINDER_STATUS_LABEL[reminder.status]}
                     </span>

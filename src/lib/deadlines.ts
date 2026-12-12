@@ -20,6 +20,10 @@ export function startOfTodayUtc(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
+export function startOfTodayLocal(now: Date = new Date()): Date {
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
 const MILLISECONDS_PER_DAY = 86_400_000;
 
 export function toCalendarString(date: Date | null): string | null {

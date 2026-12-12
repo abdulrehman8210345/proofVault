@@ -12,7 +12,7 @@ import { ListSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import type { ReminderType } from "@/generated/prisma/enums";
 import { apiFetch } from "@/lib/api/client";
-import { daysBetween, parseCalendarDate, startOfTodayUtc } from "@/lib/deadlines";
+import { daysBetween, parseCalendarDate, startOfTodayLocal } from "@/lib/deadlines";
 import { formatDate, pluralize } from "@/lib/format";
 import { REMINDER_TYPE_LABELS } from "@/lib/labels";
 import { queryKeys } from "@/lib/query/query-keys";
@@ -40,7 +40,7 @@ function deadlineOf(reminder: ReminderRow): string | null {
 
 function daysUntil(isoDate: string): number {
   const date = parseCalendarDate(isoDate.slice(0, 10));
-  return date ? daysBetween(startOfTodayUtc(), date) : 0;
+  return date ? daysBetween(startOfTodayLocal(), date) : 0;
 }
 
 function relativeDay(days: number): string {

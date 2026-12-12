@@ -305,7 +305,12 @@ export async function getItemWithDocuments(userId: string, itemId: string) {
   const item = await findItemWithDocuments(userId, itemId);
   if (!item) throw new NotFoundError();
 
-  return item;
+  const { primaryDocument, ...rest } = item;
+  const isMissingSource =
+    primaryDocument && !primaryDocument.deletedAt && !item.documents.some((document) => document.id === primaryDocument.id);
+  if (!primaryDocument || !isMissingSource) return rest;
+
+  return { ...rest, documents: [primaryDocument, ...item.documents] };
 }
 
 export function archiveItem(userId: string, itemId: string) {

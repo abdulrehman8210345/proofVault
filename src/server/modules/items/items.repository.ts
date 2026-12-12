@@ -109,6 +109,18 @@ export function listItemsForUser(
   });
 }
 
+const ITEM_DOCUMENT_SELECT = {
+  id: true,
+  kind: true,
+  status: true,
+  originalFilename: true,
+  mimeType: true,
+  sizeBytes: true,
+  sha256: true,
+  hashVerifiedAt: true,
+  createdAt: true,
+} as const;
+
 export function findItemWithDocuments(userId: string, itemId: string, db: DbClient = prisma) {
   return db.item.findFirst({
     where: { id: itemId, userId },
@@ -116,18 +128,9 @@ export function findItemWithDocuments(userId: string, itemId: string, db: DbClie
       documents: {
         where: { deletedAt: null },
         orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          kind: true,
-          status: true,
-          originalFilename: true,
-          mimeType: true,
-          sizeBytes: true,
-          sha256: true,
-          hashVerifiedAt: true,
-          createdAt: true,
-        },
+        select: ITEM_DOCUMENT_SELECT,
       },
+      primaryDocument: { select: { ...ITEM_DOCUMENT_SELECT, deletedAt: true } },
     },
   });
 }
