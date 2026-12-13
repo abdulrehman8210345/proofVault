@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DocumentKind } from "@/generated/prisma/enums";
-import { formatBytes, formatDate } from "@/lib/format";
+import { formatBytes, formatTimestampDate } from "@/lib/format";
 import { DOCUMENT_KIND_LABELS } from "@/lib/labels";
 
 import { downloadHref, useDeleteDocument, useRetryDocument } from "./document-actions";
@@ -46,7 +46,7 @@ export function DocumentRowItem({ document }: { document: DocumentRow }) {
           {document.originalFilename}
         </Link>
         <p className="truncate text-xs text-muted-foreground">
-          {DOCUMENT_KIND_LABELS[document.kind]} · {formatBytes(document.sizeBytes)} · {formatDate(document.createdAt)}
+          {DOCUMENT_KIND_LABELS[document.kind]} · {formatBytes(document.sizeBytes)} · {formatTimestampDate(document.createdAt)}
           {document.item ? ` · ${document.item.name}` : ""}
         </p>
         {document.status === "FAILED" && document.errorMessage ? (

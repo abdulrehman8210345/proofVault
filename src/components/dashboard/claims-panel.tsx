@@ -3,11 +3,11 @@ import Link from "next/link";
 
 import { Panel, PanelEmpty, PanelHeader, PanelList } from "@/components/app/panel";
 import { ClaimStatusBadge } from "@/components/shared/status-badge";
-import { formatDate } from "@/lib/format";
+import { formatTimestampDate } from "@/lib/format";
 import { CLAIM_TYPE_LABELS } from "@/lib/labels";
 import type { DashboardData } from "@/server/modules/dashboard/dashboard.service";
 
-export function ClaimsPanel({ claims }: { claims: DashboardData["openClaims"] }) {
+export function ClaimsPanel({ claims, timeZone }: { claims: DashboardData["openClaims"]; timeZone: string }) {
   return (
     <Panel>
       <PanelHeader title="Open claims" href="/claims" />
@@ -30,7 +30,7 @@ export function ClaimsPanel({ claims }: { claims: DashboardData["openClaims"] })
                   <ClaimStatusBadge status={claim.status} />
                 </span>
                 <span className="block text-sm text-muted-foreground">
-                  {CLAIM_TYPE_LABELS[claim.type]} · updated {formatDate(claim.updatedAt)}
+                  {CLAIM_TYPE_LABELS[claim.type]} · updated {formatTimestampDate(claim.updatedAt, timeZone)}
                 </span>
               </Link>
             </li>

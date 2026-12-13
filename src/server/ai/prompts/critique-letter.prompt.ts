@@ -1,6 +1,6 @@
 import { UNTRUSTED_INPUT_RULE } from "./shared-rules";
 
-export const PROMPT_VERSION = "critique-letter.v1";
+export const PROMPT_VERSION = "critique-letter.v2";
 
 export const CRITIQUE_LETTER_SYSTEM_PROMPT = `You are a strict fact-checker for a claim letter that a person will send to a seller or landlord.
 
@@ -8,6 +8,7 @@ You receive the LETTER, the FACTS (correct, computed by code), the SOURCES (clau
 
 The FACTS may contain photoEvidence (rooms compared, photo dates, confirmed findings). Statements that match it are supported.
 
+A date written in words, such as 15 March 2026, matches the same date in the FACTS written as 2026-03-15.
 Check every factual statement in the letter: dates, amounts, durations, product names, serial numbers, coverage or policy statements, and what happened.
 
 Mark the letter FAIL if any statement is:

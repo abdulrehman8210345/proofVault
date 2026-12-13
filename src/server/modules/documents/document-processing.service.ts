@@ -33,6 +33,7 @@ import {
   saveExtractedText,
   saveExtraction,
 } from "./documents.repository";
+import { autoLinkDocumentToItem } from "./documents.autolink";
 import { decideFinalStatus } from "./documents.review";
 import { ingestEmailDocument } from "./email-documents.service";
 import { processPhotoDocument } from "./photo-processing.service";
@@ -242,6 +243,8 @@ export async function finalizeDocument(
   if (!document) throw new NotFoundError();
 
   if (document.status !== DocumentStatus.PROCESSING) return { status: document.status };
+
+  await autoLinkDocumentToItem(userId, documentId);
 
   const status = decideFinalStatus(document);
   await markDocumentFinal(userId, documentId, status);

@@ -31,6 +31,7 @@ import { isInFlight, type DocumentDetail } from "./document-types";
 import { ExtractionFields } from "./extraction-fields";
 import { FixItemDialog } from "./fix-item-dialog";
 import { IntegrityPanel } from "./integrity-panel";
+import { LinkItem } from "./link-item";
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -239,6 +240,7 @@ export function DocumentDetailView({ documentId }: { documentId: string }) {
 
             <TabsContent value="details" className="space-y-5">
               <ChangeKind document={document} />
+              <LinkItem document={document} />
               {document.item ? (
                 <ItemDetails document={document} onFix={() => setFixing(true)} />
               ) : extraction ? (

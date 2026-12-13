@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ReportDownloadButton } from "@/components/timeline/report-download";
 import { isApiError } from "@/lib/api/api-error";
 import { apiFetch } from "@/lib/api/client";
-import { formatBytes, formatDate, pluralize } from "@/lib/format";
+import { formatBytes, formatDate, formatTimestampDate, pluralize } from "@/lib/format";
 import { DOCUMENT_KIND_LABELS, REMINDER_TYPE_LABELS } from "@/lib/labels";
 import { formatMinorUnits } from "@/lib/money";
 import { queryKeys } from "@/lib/query/query-keys";
@@ -287,7 +287,7 @@ export function ItemDetailView({ itemId }: { itemId: string }) {
                 {item.claims.map((claim) => (
                   <li key={claim.id} className="py-2.5 text-sm">
                     <Link href={`/claims/${claim.id}`} className="font-medium hover:text-teal">
-                      {claim.type.replace("_", " ").toLowerCase()} · {formatDate(claim.createdAt)}
+                      {claim.type.replace("_", " ").toLowerCase()} · {formatTimestampDate(claim.createdAt)}
                     </Link>
                   </li>
                 ))}

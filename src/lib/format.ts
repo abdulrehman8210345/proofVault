@@ -15,6 +15,13 @@ export function formatDate(value: DateInput, fallback = "-"): string {
     : fallback;
 }
 
+export function formatTimestampDate(value: DateInput, timeZone?: string, fallback = "-"): string {
+  const date = toDate(value);
+  return date
+    ? date.toLocaleDateString(LOCALE, { timeZone, day: "numeric", month: "short", year: "numeric" })
+    : fallback;
+}
+
 export function formatDateTime(value: DateInput, fallback = "-"): string {
   const date = toDate(value);
   return date

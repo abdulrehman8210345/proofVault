@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Panel, PanelEmpty, PanelHeader, PanelList } from "@/components/app/panel";
 import { DocumentStatusBadge } from "@/components/shared/status-badge";
 import { DocumentKind } from "@/generated/prisma/enums";
-import { formatBytes, formatDate } from "@/lib/format";
+import { formatBytes, formatTimestampDate } from "@/lib/format";
 import { DOCUMENT_KIND_LABELS } from "@/lib/labels";
 import type { DashboardData } from "@/server/modules/dashboard/dashboard.service";
 
@@ -14,7 +14,13 @@ function kindIcon(kind: DocumentKind) {
   return FileText;
 }
 
-export function RecentDocumentsPanel({ documents }: { documents: DashboardData["recentDocuments"] }) {
+export function RecentDocumentsPanel({
+  documents,
+  timeZone,
+}: {
+  documents: DashboardData["recentDocuments"];
+  timeZone: string;
+}) {
   return (
     <Panel>
       <PanelHeader title="Recent documents" description="The latest files you added." href="/documents" />
@@ -42,7 +48,7 @@ export function RecentDocumentsPanel({ documents }: { documents: DashboardData["
                     <span className="block truncate font-medium">{document.originalFilename}</span>
                     <span className="block truncate text-sm text-muted-foreground">
                       {DOCUMENT_KIND_LABELS[document.kind]} · {formatBytes(document.sizeBytes)} ·{" "}
-                      {formatDate(document.createdAt)}
+                      {formatTimestampDate(document.createdAt, timeZone)}
                       {document.item ? ` · ${document.item.name}` : ""}
                     </span>
                   </span>

@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
+import type { BillingOverview } from "@/components/billing/billing-types";
 import type { ItemListPage } from "@/components/items/item-types";
 import {
   FormField,
@@ -92,6 +93,20 @@ export function StartClaimSheet({
       apiFetch<ItemListPage>("/api/items", { query: { limit: 100 }, signal }),
     enabled: open && !itemId && !caseId,
   });
+
+  const billing = useQuery({
+    queryKey: queryKeys.billing.overview(),
+    queryFn: ({ signal }) => apiFetch<BillingOverview>("/api/billing", { signal }),
+    enabled: open,
+  });
+  const allowance = billing.data?.entitlements.claimDrafts;
+  const allowanceNote = !allowance
+    ? "Your first claim is free. Further claims use a Dispute Pack credit."
+    : allowance.freeUsed < allowance.freeLimit
+      ? "Your first claim is free. Further claims use a Dispute Pack credit."
+      : allowance.credits > 0
+        ? `This claim uses 1 of your ${allowance.credits} Dispute Pack ${allowance.credits === 1 ? "credit" : "credits"}.`
+        : "You have used your free claim. Buy a Dispute Pack to start another.";
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -260,8 +275,7 @@ export function StartClaimSheet({
             </FormField>
 
             <p className="rounded-xl bg-lime/20 px-4 py-3 text-sm">
-              Your first claim is free. Further claims use a Dispute Pack
-              credit.
+              {allowanceNote}
             </p>
           </div>
 

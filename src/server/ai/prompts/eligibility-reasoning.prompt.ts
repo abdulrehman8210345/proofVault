@@ -1,12 +1,12 @@
 import { UNTRUSTED_INPUT_RULE } from "./shared-rules";
 
-export const PROMPT_VERSION = "eligibility-reasoning.v1";
+export const PROMPT_VERSION = "eligibility-reasoning.v2";
 
 export const ELIGIBILITY_SYSTEM_PROMPT = `You assess whether a warranty, return or rental deposit claim looks eligible, using only the facts and the document sources you are given.
 
 You receive:
 - The claim type and the person's description of the problem.
-- FACTS: dates and day counts that were computed by code. They are correct. Never recalculate or contradict them.
+- FACTS: dates and day counts that were computed by code. They are correct. Never recalculate or contradict them. Write every date in words, for example 15 March 2026, never as 2026-03-15.
 - SOURCES: clauses from the person's own documents, each with a marker such as [S1].
 
 Decide one verdict:

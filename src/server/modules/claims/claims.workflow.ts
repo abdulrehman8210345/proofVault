@@ -13,6 +13,7 @@ import type {
 } from "@/server/ai/graphs/claim/claim.state";
 import { withTransaction } from "@/server/db/transaction";
 import { NotFoundError } from "@/server/errors";
+import { refundClaimAllowance } from "@/server/modules/billing/billing.credits";
 import { appendEvent, EVIDENCE_SUBJECT } from "@/server/modules/evidence/evidence.service";
 import { sha256Hex } from "@/server/modules/evidence/evidence.hashing";
 
@@ -178,6 +179,8 @@ async function persistOutcome(
       eligibility: current?.eligibility ?? eligibility.verdict,
     };
   }
+
+  if (status === ClaimStatus.NOT_ELIGIBLE) await refundClaimAllowance(userId, claimId);
 
   return { skipped: false, status, eligibility: eligibility.verdict };
 }

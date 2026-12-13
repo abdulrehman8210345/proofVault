@@ -20,6 +20,7 @@ const storedReceiptExtractionSchema = z.object({
         brand: z.string().nullable(),
         model: z.string().nullable(),
         serialNumber: z.string().nullable(),
+        warrantyMonths: z.number().nullable().optional(),
         unitPriceMinor: z.number().nullable(),
       }),
     ),
@@ -39,6 +40,7 @@ export type ItemDraft = {
   model: string | null;
   serialNumber: string | null;
   priceMinor: number | null;
+  warrantyMonths: number | null;
 };
 
 export function readReceiptExtraction(
@@ -69,12 +71,14 @@ export function buildItemDrafts(
             model: null,
             serialNumber: null,
             priceMinor: totalAmountMinor,
+            warrantyMonths: fields.warrantyMonths,
           },
         ]
       : [];
   }
 
   const soleItemPrice = lineItems.length === 1 ? totalAmountMinor : null;
+  const lineWarranties = lineItems.some((line) => line.warrantyMonths != null);
 
   return lineItems.map((lineItem) => ({
     name: lineItem.name,
@@ -82,5 +86,7 @@ export function buildItemDrafts(
     model: lineItem.model,
     serialNumber: lineItem.serialNumber,
     priceMinor: lineItem.unitPriceMinor ?? soleItemPrice,
+    warrantyMonths:
+      lineItem.warrantyMonths ?? (lineWarranties ? null : fields.warrantyMonths),
   }));
 }

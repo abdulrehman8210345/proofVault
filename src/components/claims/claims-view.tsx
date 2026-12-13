@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClaimStatus } from "@/generated/prisma/enums";
 import { apiFetch } from "@/lib/api/client";
-import { formatDate } from "@/lib/format";
+import { formatTimestampDate } from "@/lib/format";
 import { CLAIM_TYPE_LABELS } from "@/lib/labels";
 import { queryKeys } from "@/lib/query/query-keys";
 import { refetchWhile } from "@/lib/query/query-client";
@@ -48,7 +48,7 @@ function ClaimListRow({ claim }: { claim: ClaimRow }) {
         </Link>
         <p className="truncate text-sm text-muted-foreground">{claim.issueDescription}</p>
         <p className="text-xs text-muted-foreground">
-          {claim.sentAt ? `Sent ${formatDate(claim.sentAt)}` : `Started ${formatDate(claim.createdAt)}`}
+          {claim.sentAt ? `Sent ${formatTimestampDate(claim.sentAt)}` : `Started ${formatTimestampDate(claim.createdAt)}`}
         </p>
       </div>
       <ClaimStatusBadge status={claim.status} />

@@ -51,6 +51,7 @@ export function normalizeReceipt(raw: ReceiptExtraction): NormalizedExtraction {
         brand: item.brand ?? null,
         model: item.model ?? null,
         serialNumber: item.serialNumber ?? null,
+        warrantyMonths: item.warrantyMonths ?? null,
         quantity: item.quantity ?? null,
         unitPrice: item.unitPrice ?? null,
         unitPriceMinor: parseAmountToMinorUnits(item.unitPrice),

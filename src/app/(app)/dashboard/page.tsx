@@ -89,10 +89,10 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-6">
           <DeadlinesPanel deadlines={data.deadlines} />
-          <RecentDocumentsPanel documents={data.recentDocuments} />
+          <RecentDocumentsPanel documents={data.recentDocuments} timeZone={profile?.timezone ?? "UTC"} />
         </div>
         <div className="min-w-0 space-y-6">
-          <ClaimsPanel claims={data.openClaims} />
+          <ClaimsPanel claims={data.openClaims} timeZone={profile?.timezone ?? "UTC"} />
           <UsagePanel entitlements={data.entitlements} />
           <RemindersPanel reminders={data.reminders} />
         </div>

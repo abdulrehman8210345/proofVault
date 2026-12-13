@@ -10,6 +10,10 @@ const lineItemSchema = z.object({
     .string()
     .optional()
     .describe("Price of one unit exactly as printed, digits and separators only."),
+  warrantyMonths: z
+    .number()
+    .optional()
+    .describe("Warranty length in months for this item only, when the receipt names this product. Leave out otherwise."),
 });
 
 export const receiptExtractionSchema = z.object({
@@ -22,7 +26,7 @@ export const receiptExtractionSchema = z.object({
     .describe("Total paid exactly as printed, digits and separators only, e.g. 1,999.00."),
   lineItems: z.array(lineItemSchema).describe("Every purchased item. Empty if none are listed."),
   returnWindowDays: z.number().optional().describe("Days the store allows returns, if stated."),
-  warrantyMonths: z.number().optional().describe("Warranty length in months, if stated."),
+  warrantyMonths: z.number().optional().describe("Warranty length in months, only when the receipt states one warranty for the whole purchase or there is a single item. Leave out when it names one product."),
   fieldConfidence: z
     .object({
       merchant: z.number().describe("Confidence from 0 to 1 in the merchant."),
