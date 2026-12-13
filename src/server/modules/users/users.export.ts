@@ -97,13 +97,12 @@ type ZipWriter = {
 };
 
 function createZipWriter(out: PassThrough): ZipWriter {
-  let needsDrain = false;
   const zip = new Zip((error, chunk, final) => {
     if (error) {
       out.destroy(error);
       return;
     }
-    needsDrain = !out.write(chunk) || needsDrain;
+    out.write(chunk);
     if (final) out.end();
   });
 
@@ -118,10 +117,7 @@ function createZipWriter(out: PassThrough): ZipWriter {
       zip.add(file);
       for await (const chunk of source) {
         file.push(new Uint8Array(chunk as Uint8Array), false);
-        if (needsDrain) {
-          needsDrain = false;
-          await once(out, "drain");
-        }
+        if (out.writableNeedDrain) await once(out, "drain");
       }
       file.push(new Uint8Array(0), true);
     },
