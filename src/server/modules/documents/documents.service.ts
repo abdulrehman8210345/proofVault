@@ -60,8 +60,9 @@ function uniqueDefined(values: Array<string | undefined>): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))];
 }
 
-function defaultKind(mimeType: string): DocumentKind {
-  return mimeType === "message/rfc822" ? DocumentKind.EMAIL : DocumentKind.OTHER;
+function defaultKind(file: Pick<UploadFileInput, "mimeType" | "roomId">): DocumentKind {
+  if (file.roomId) return DocumentKind.PHOTO;
+  return file.mimeType === "message/rfc822" ? DocumentKind.EMAIL : DocumentKind.OTHER;
 }
 
 type LinkedIds = Pick<UploadFileInput, "itemId" | "caseId" | "roomId">;
@@ -138,7 +139,7 @@ export async function requestUploadUrls(
           caseId: file.caseId,
           roomId: file.roomId,
           movePhase: file.movePhase,
-          kind: file.kind ?? defaultKind(file.mimeType),
+          kind: file.kind ?? defaultKind(file),
           source: DocumentSource.UPLOAD,
           originalFilename: file.filename,
           mimeType: file.mimeType,

@@ -166,8 +166,9 @@ export function StartClaimSheet({
               {caseId ? "Start a deposit dispute" : "Start a claim"}
             </SheetTitle>
             <SheetDescription>
-              We check your documents against the warranty or return terms, then
-              draft a letter. Nothing is sent until you approve it.
+              {caseId
+                ? "We check your lease and your confirmed photo findings, then draft a letter. Nothing is sent until you approve it."
+                : "We check your documents against the warranty or return terms, then draft a letter. Nothing is sent until you approve it."}
             </SheetDescription>
           </SheetHeader>
 
@@ -264,7 +265,11 @@ export function StartClaimSheet({
               label="Send the letter to"
               htmlFor="claim-recipient"
               error={errors.recipientEmail?.message}
-              hint="The seller or manufacturer's email. You can add it later, before approving."
+              hint={
+                caseId
+                  ? "Filled in from the case if it has an email. You can change it before approving."
+                  : "The seller or manufacturer's email. You can add it later, before approving."
+              }
             >
               <Input
                 id="claim-recipient"

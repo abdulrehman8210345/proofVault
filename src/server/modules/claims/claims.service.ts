@@ -57,6 +57,11 @@ export async function startClaim(userId: string, input: StartClaimInput) {
     await assertRentalClaimIsReady(userId, input.caseId);
   }
 
+  const recipientEmail =
+    input.recipientEmail ??
+    (input.caseId ? (await findCaseForUser(userId, input.caseId))?.counterpartyEmail : null) ??
+    undefined;
+
   const claimId = randomUUID();
   const claim = await withTransaction(async (tx) => {
     const created = await createClaim(
@@ -68,7 +73,7 @@ export async function startClaim(userId: string, input: StartClaimInput) {
         type: input.type,
         status: ClaimStatus.DRAFTING,
         issueDescription: input.issueDescription,
-        recipientEmail: input.recipientEmail,
+        recipientEmail,
         graphThreadId: `claim:${claimId}`,
       },
       tx,
