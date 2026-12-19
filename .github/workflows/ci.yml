@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APP_URL: http://localhost:3000
+  AUTH_URL: http://localhost:3000
+  NEXT_PUBLIC_APP_URL: http://localhost:3000
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+  DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+  AUTH_SECRET: ci
+  AUTH_GOOGLE_ID: ci
+  AUTH_GOOGLE_SECRET: ci
+  STORAGE_ENDPOINT: https://s3.example.com
+  STORAGE_REGION: ci
+  STORAGE_ACCESS_KEY_ID: ci
+  STORAGE_SECRET_ACCESS_KEY: ci
+  STORAGE_BUCKET: ci
+  EVIDENCE_SIGNING_SECRET: ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci
+  GOOGLE_API_KEY: ci
+  GEMINI_CHAT_MODEL: ci
+  GEMINI_FAST_MODEL: ci
+  GEMINI_VISION_MODEL: ci
+  GEMINI_EMBEDDING_MODEL: ci
+  GROQ_MODEL: ci
+  GROQ_VISION_MODEL: ci
+  EMAIL_FROM: ci@example.com
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ matrix.node }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**') }}
+          restore-keys: nextjs-${{ runner.os }}-${{ matrix.node }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:validate
+      - run: pnpm db:generate
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
