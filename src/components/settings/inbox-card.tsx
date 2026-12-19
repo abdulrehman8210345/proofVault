@@ -74,11 +74,7 @@ export function InboxCard({ profile }: { profile: SettingsProfile }) {
             </Button>
           </div>
         </>
-      ) : (
-        <p className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-          Email forwarding is not switched on for this app yet. You can still upload .eml files from the Upload button.
-        </p>
-      )}
+      ) : null}
 
       <ConfirmDialog
         open={confirming}

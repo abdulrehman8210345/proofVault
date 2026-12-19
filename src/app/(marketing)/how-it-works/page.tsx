@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 const PIPELINE = [
   { title: "Your file is fingerprinted", text: "Your browser computes a SHA-256 fingerprint before upload. The server recomputes it, and a mismatch stops the document." },
-  { title: "The text is read", text: "PDFs are read directly. Photos and scans are read with AI vision, and forwarded emails are split into the message and its attachments." },
+  { title: "The text is read", text: "PDFs are read directly. Photos and scans are read with AI vision, and uploaded emails are split into the message and its attachments." },
   { title: "It is classified", text: "The AI decides whether it is a receipt, warranty card, lease, photo or something else." },
   { title: "Details are extracted", text: "Merchant, purchase date, price, warranty length and return window are pulled out. Anything the AI is unsure about is flagged for you." },
   { title: "Dates are calculated by code", text: "Warranty end and return deadline are computed with ordinary date maths, never guessed by the AI." },

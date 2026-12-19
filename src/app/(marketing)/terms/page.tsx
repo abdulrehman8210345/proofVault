@@ -68,7 +68,7 @@ const SECTIONS = [
       <ul>
         <li>Do not try to break, overload or probe the service.</li>
         <li>Do not use it to harass anyone or to send misleading claims.</li>
-        <li>Do not share your account or your personal inbox address publicly.</li>
+        <li>Do not share your account with other people.</li>
       </ul>
     ),
   },

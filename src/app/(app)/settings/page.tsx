@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader eyebrow="Account" title="Settings" description="Your profile, notifications, inbox and data." />
+      <PageHeader eyebrow="Account" title="Settings" description="Your profile, notifications and data." />
       <Suspense fallback={<Skeleton className="h-80" />}>
         <SettingsView />
       </Suspense>

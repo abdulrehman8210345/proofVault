@@ -68,7 +68,6 @@ export const COMPARISON_ROWS: { label: string; free: string; pack: string }[] = 
   { label: "Photo comparison", free: `${FREE_PLAN_LIMITS.comparisonRooms} room`, pack: "Every room" },
   { label: "Deadline reminders", free: "Included", pack: "Included" },
   { label: "Evidence timeline and report", free: "Included", pack: "Included" },
-  { label: "Email forwarding inbox", free: "Included", pack: "Included" },
   { label: "Data export and deletion", free: "Included", pack: "Included" },
 ];
 
@@ -81,13 +80,13 @@ export const FEATURES: Feature[] = [
   { icon: Fingerprint, title: "Evidence timeline", text: "Every upload is fingerprinted and chained, so any later change shows up when you verify." },
   { icon: PenLine, title: "Claim letters you approve", text: "We check eligibility, ask when unsure, and draft the letter. Nothing is sent until you say so." },
   { icon: Scale, title: "Rental mode", text: "Sort move-in and move-out photos by room, compare them, and confirm each finding yourself." },
-  { icon: Inbox, title: "Forward your emails", text: "Send purchase emails to your personal address and they become documents automatically." },
+  { icon: Inbox, title: "Emails become documents", text: "Upload a saved email and its attachments are split out and read like any other document." },
   { icon: FileSearch, title: "Evidence report PDF", text: "Download a report of your documents, hashes and timeline to hand to a landlord or a shop." },
   { icon: ShieldCheck, title: "Yours to take or delete", text: "Export everything as a ZIP, or delete your account and every file with it." },
 ];
 
 export const STEPS: { title: string; text: string }[] = [
-  { title: "Upload", text: "Drop files, snap a photo on your phone, or forward an email. Each file is fingerprinted the moment it arrives." },
+  { title: "Upload", text: "Drop files, snap a photo on your phone, or upload a saved email. Each file is fingerprinted the moment it arrives." },
   { title: "We organise", text: "AI reads each document, finds the dates and amounts, builds an item and schedules your reminders." },
   { title: "Claim with confidence", text: "Ask questions, check eligibility, and send a letter backed by proof. You approve every word." },
 ];

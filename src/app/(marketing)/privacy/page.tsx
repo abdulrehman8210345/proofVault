@@ -37,7 +37,7 @@ const SECTIONS = [
     content: (
       <ul>
         <li>Your Google account name, email address and profile picture, used to sign you in.</li>
-        <li>The files you upload or forward by email, and the text and details we read from them.</li>
+        <li>The files you upload, and the text and details we read from them.</li>
         <li>Your timeline events: what happened, when, and the fingerprints that link them.</li>
         <li>Your items, cases, claims, letters, reminders and saved Ask conversations.</li>
         <li>Usage counts for limits, and AI usage logs (provider, model, size and timing, not content).</li>
@@ -121,7 +121,6 @@ const SECTIONS = [
     content: (
       <ul>
         <li>Turn reminder emails on or off in Settings.</li>
-        <li>Rotate your personal inbox address if it is ever shared by mistake.</li>
         <li>Export or delete your data whenever you like.</li>
       </ul>
     ),

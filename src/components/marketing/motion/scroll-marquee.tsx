@@ -21,7 +21,7 @@ const ITEMS: { icon: LucideIcon; label: string }[] = [
   { icon: FileText, label: "Warranty cards" },
   { icon: Home, label: "Leases" },
   { icon: ImageIcon, label: "Move-in photos" },
-  { icon: Mail, label: "Forwarded emails" },
+  { icon: Mail, label: "Saved emails" },
   { icon: ScrollText, label: "Invoices" },
   { icon: NotebookText, label: "Manuals" },
 ];
@@ -106,7 +106,7 @@ export function ScrollMarquee() {
   return (
     <div
       role="img"
-      aria-label="Receipts, warranty cards, leases, move-in photos, forwarded emails, invoices and manuals"
+      aria-label="Receipts, warranty cards, leases, move-in photos, saved emails, invoices and manuals"
       className="relative overflow-hidden bg-teal py-9"
     >
       <div
