@@ -149,6 +149,19 @@ stripe listen \
   --forward-to localhost:3000/api/webhooks/stripe
 ```
 
+### Testing payments
+
+Payments run in Stripe test mode, so no real money moves. At checkout use:
+
+| Field | Value |
+|---|---|
+| Card number | `4242 4242 4242 4242` |
+| Expiry | any future date |
+| CVC | any 3 digits |
+| Name and postcode | anything |
+
+Make sure the `stripe listen` command above is running so the purchase is confirmed and credits are applied.
+
 ## Environment variables
 
 All variables are documented in [`.env.example`](.env.example) and validated at start-up in `src/env.ts`. The main groups are:

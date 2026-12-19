@@ -37,12 +37,12 @@ export function SettingsView() {
 
   return (
     <Tabs value={tab} onValueChange={(value) => void setTab(value as (typeof TABS)[number])} className="space-y-6">
-      <TabsList className="h-auto max-w-full flex-wrap justify-start">
-        <TabsTrigger value="profile">Profile</TabsTrigger>
-        <TabsTrigger value="notifications">Notifications</TabsTrigger>
-        <TabsTrigger value="inbox">Inbox</TabsTrigger>
-        <TabsTrigger value="data">Data and privacy</TabsTrigger>
-        <TabsTrigger value="usage">AI usage</TabsTrigger>
+      <TabsList className="h-auto w-full justify-start overflow-x-auto [scrollbar-width:none] sm:w-fit [&::-webkit-scrollbar]:hidden">
+        <TabsTrigger value="profile" className="flex-none px-3 py-1.5">Profile</TabsTrigger>
+        <TabsTrigger value="notifications" className="flex-none px-3 py-1.5">Notifications</TabsTrigger>
+        <TabsTrigger value="inbox" className="flex-none px-3 py-1.5">Inbox</TabsTrigger>
+        <TabsTrigger value="data" className="flex-none px-3 py-1.5">Data and privacy</TabsTrigger>
+        <TabsTrigger value="usage" className="flex-none px-3 py-1.5">AI usage</TabsTrigger>
       </TabsList>
 
       <div className="max-w-3xl">

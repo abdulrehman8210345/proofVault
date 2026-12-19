@@ -39,12 +39,19 @@ export function VerifyPanel() {
   const waiting = waitingSince !== null && verifiedAtMs < waitingSince;
   const finished = waitingSince !== null && !waiting;
 
+  const finishedResult = status.data;
+
   useEffect(() => {
-    if (!finished) return;
+    if (!finished || !finishedResult) return;
     void queryClient.invalidateQueries({ queryKey: queryKeys.evidence.timeline() });
+    if (finishedResult.ok) {
+      toast.success(`No changes found. Every event up to number ${finishedResult.verifiedUpToSeq} is intact.`);
+    } else {
+      toast.error(`A problem was found at event ${finishedResult.brokenAtSeq}.`);
+    }
     const clear = setTimeout(() => setWaitingSince(null), 0);
     return () => clearTimeout(clear);
-  }, [finished, queryClient]);
+  }, [finished, finishedResult, queryClient]);
 
   useEffect(() => {
     if (!waiting) return;
