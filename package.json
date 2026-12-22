@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
@@ -47,7 +47,6 @@
     "motion": "^15.0.1",
     "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",
-    "next-safe-action": "^8.7.4",
     "nuqs": "^2.10.3",
     "pg": "^8.23.1",
     "pino": "^10.4.0",

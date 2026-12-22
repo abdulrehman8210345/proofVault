@@ -16,7 +16,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <SidebarProvider>
       <SkipLink />
       <AppSidebar />
-      <SidebarInset className="bg-background">
+      <SidebarInset className="min-w-0 bg-background">
         <Topbar />
         <div id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 p-4 outline-none md:p-8">
           <Suspense fallback={<PageSkeleton />}>
